@@ -32,10 +32,13 @@ $FENIX/java/org/mozilla/fenix/home/HomeFragment.kt
 $FENIX/java/org/mozilla/fenix/home/ui/Homepage.kt
 $FENIX/java/org/mozilla/fenix/components/menu/compose/MenuDialogBottomSheet.kt
 $FENIX/java/org/mozilla/fenix/components/menu/compose/MainMenu.kt
+$FENIX/java/org/mozilla/fenix/components/menu/MenuFragment.kt
 $FENIX/java/org/mozilla/fenix/search/awesomebar/AwesomeBarComposable.kt
 $FENIX/java/org/mozilla/fenix/tabstray/ui/TabManagementFragment.kt
 "
 for f in $FILES; do
+  # A file can be absent at a Firefox version (MainMenu.kt from 162 on).
+  git -C "$TREE" cat-file -e "HEAD:$f" 2>/dev/null || continue
   mkdir -p "$TMP/$(dirname "$f")"
   git -C "$TREE" show "HEAD:$f" > "$TMP/$f"
 done
@@ -44,6 +47,7 @@ python apply_kiwifox.py "$TMP" app.json | grep -v '^added\|^asset'
 # Every patched file must now match the build tree, which was applied the same way.
 fail=0
 for f in $FILES; do
+  [ -f "$TMP/$f" ] || continue
   if ! cmp -s "$TMP/$f" "$TREE/$f"; then echo "DIFFERS from build tree: $f"; fail=1; fi
 done
 [ $fail = 0 ] && echo "PRISTINE APPLY OK: output identical to the build tree"

@@ -13,8 +13,9 @@ TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 for f in $FILES; do
   mkdir -p "$TMP/$(dirname "$f")"
+  # A file can be absent at a tag (MainMenu.kt from 162 on): apply_kiwifox.py fails if it needed it.
   curl -fsSL "https://raw.githubusercontent.com/mozilla-firefox/firefox/$TAG/$f" -o "$TMP/$f" \
-    || { echo "MISSING upstream at $TAG: $f"; exit 1; }
+    || { rm -f "$TMP/$f"; echo "absent upstream at $TAG: $f"; }
 done
 mkdir -p "$TMP/$FENIX/res/values-night"
 python apply_kiwifox.py "$TMP" app.json > "$TMP/apply.log" 2>&1 || { tail -5 "$TMP/apply.log"; echo "UPSTREAM APPLY FAILED at $TAG"; exit 1; }

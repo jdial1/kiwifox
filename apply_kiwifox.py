@@ -51,6 +51,42 @@ def replace_once(text: str, old: str, new: str, label: str) -> str:
     return text.replace(old, new)
 
 
+PARAM_NAME = re.compile(r"^    (?:@\w+(?:\([^)\n]*\))?\s+)*(\w+)\s*:", re.M)
+
+
+def wrap_function(text: str, header: str, private_name: str, label: str,
+                  body, doc: str, overrides: dict | None = None) -> str:
+    """Rename the upstream function that starts with `header` (for example "internal fun Homepage(\\n") to
+    `private fun <private_name>(` and append a wrapper with the same name and the same parameter list, copied
+    from upstream. `body(call)` returns the wrapper body around `call`, the call of the renamed function with
+    every parameter passed by name (`overrides` maps a parameter to another argument expression).
+    A parameter that Firefox adds or moves is then forwarded by itself (Firefox 160 added `showDivider` to
+    BrowserToolbar, Firefox 161 added `onMiddleSearchBarVisibilityChanged` to Homepage)."""
+    anchor = "\n" + header  # at the start of a line, so "fun X(" does not also match "private fun X("
+    if text.count(anchor) != 1:
+        raise AnchorMissing(f"{label}: expected 1 occurrence of {header!r}, found {text.count(anchor)}")
+    start = text.index(anchor) + len(anchor)
+    end = text.find("\n) {\n", start)
+    if end < 0:
+        raise AnchorMissing(f"{label}: no end of the parameter list after {header!r}")
+    params = text[start:end + 1]
+    names = PARAM_NAME.findall(params)
+    if not names:
+        raise AnchorMissing(f"{label}: no parameters found after {header!r}")
+    unknown = set(overrides or {}) - set(names)
+    if unknown:
+        raise AnchorMissing(f"{label}: upstream has no parameter {sorted(unknown)}")
+    text = text.replace(anchor, f"\nprivate fun {private_name}(\n")
+    call = f"{private_name}(\n" + "".join(
+        f"    {n} = {(overrides or {}).get(n, n)},\n" for n in names
+    ) + ")"
+    return text.rstrip("\n") + f"\n\n{doc}@Composable\n{header}{params}) {{\n{body(call)}}}\n"
+
+
+def indent(block: str, spaces: int) -> str:
+    return "".join((" " * spaces + line) if line.strip() else line for line in block.splitlines(True))
+
+
 def patch(root: Path, rel: str, transform) -> None:
     path = root / rel
     original = read(path)
@@ -661,56 +697,25 @@ def patch_home_fragment_background(text: str) -> str:
 
 def patch_homepage_scope(text: str) -> str:
     """The homepage content in the new tab page colors: keep the original under a new name, wrap it."""
-    text = replace_once(
+    return wrap_function(
         text,
-        "internal fun Homepage(\n    state: HomepageState,\n",
-        "private fun KiwiUnthemedHomepage(\n    state: HomepageState,\n",
-        "Homepage rename",
-    )
-    return text.rstrip("\n") + (
-        "\n\n/** KiwiFox: the homepage in the theme's new tab page colors (desktop `ntp_*`). */\n"
-        "@Composable\n"
-        "internal fun Homepage(\n"
-        "    state: HomepageState,\n"
-        "    interactor: HomepageInteractor,\n"
-        "    onCollectionsMigrationCardAction: (CollectionsMigrationCardAction) -> Unit,\n"
-        "    onTopSitesItemBound: () -> Unit,\n"
-        "    modifier: Modifier = Modifier,\n"
-        ") {\n"
-        f"    {KIWI_SURFACES}.HomeScope {{\n"
-        "        KiwiUnthemedHomepage(state, interactor, onCollectionsMigrationCardAction, onTopSitesItemBound, modifier)\n"
-        "    }\n"
-        "}\n"
+        "internal fun Homepage(\n",
+        "KiwiUnthemedHomepage",
+        "Homepage",
+        lambda call: f"    {KIWI_SURFACES}.HomeScope {{\n{indent(call, 8)}\n    }}\n",
+        "/** KiwiFox: the homepage in the theme's new tab page colors (desktop `ntp_*`). */\n",
     )
 
 
 def patch_menu_sheet_scope(text: str) -> str:
     """The main menu sheet in the theme's popup colors."""
-    text = replace_once(
+    return wrap_function(
         text,
-        "fun MenuDialogBottomSheet(\n    modifier: Modifier = Modifier,\n",
-        "private fun KiwiUnthemedMenuDialogBottomSheet(\n    modifier: Modifier = Modifier,\n",
-        "MenuDialogBottomSheet rename",
-    )
-    return text.rstrip("\n") + (
-        "\n\n/** KiwiFox: the menu sheet in the theme's popup colors (desktop `popup*`). */\n"
-        "@Composable\n"
-        "fun MenuDialogBottomSheet(\n"
-        "    modifier: Modifier = Modifier,\n"
-        "    onRequestDismiss: () -> Unit,\n"
-        "    menuHandleState: MenuHandleState,\n"
-        "    snackbarHostState: SnackbarHostState,\n"
-        "    cornerShape: Shape =\n"
-        "        MaterialTheme.shapes.large.copy(\n"
-        "            bottomStart = CornerSize(0.dp),\n"
-        "            bottomEnd = CornerSize(0.dp),\n"
-        "        ),\n"
-        "    content: @Composable () -> Unit,\n"
-        ") {\n"
-        f"    {KIWI_SURFACES}.PopupScope {{\n"
-        "        KiwiUnthemedMenuDialogBottomSheet(modifier, onRequestDismiss, menuHandleState, snackbarHostState, cornerShape, content)\n"
-        "    }\n"
-        "}\n"
+        "fun MenuDialogBottomSheet(\n",
+        "KiwiUnthemedMenuDialogBottomSheet",
+        "MenuDialogBottomSheet",
+        lambda call: f"    {KIWI_SURFACES}.PopupScope {{\n{indent(call, 8)}\n    }}\n",
+        "/** KiwiFox: the menu sheet in the theme's popup colors (desktop `popup*`). */\n",
     )
 
 
@@ -751,12 +756,6 @@ def patch_browser_toolbar_header(text: str) -> str:
     )
     text = replace_once(
         text,
-        "@Composable\nfun BrowserToolbar(\n    store: BrowserToolbarStore,\n",
-        "@Composable\nprivate fun KiwiUnthemedBrowserToolbar(\n    store: BrowserToolbarStore,\n",
-        "BrowserToolbar rename",
-    )
-    text = replace_once(
-        text,
         "    val backgroundColor = MaterialTheme.colorScheme.surface\n",
         "    val backgroundColor = KiwiStyles.toolbarColor(MaterialTheme.colorScheme.surface)\n",
         "BrowserToolbar background",
@@ -767,27 +766,17 @@ def patch_browser_toolbar_header(text: str) -> str:
         "                } else {\n                    KiwiStyles.toolbarColor(MaterialTheme.colorScheme.surface)\n                },\n",
         "BrowserToolbar edit background",
     )
-    return text.rstrip("\n") + (
-        "\n\n/**\n"
+    return wrap_function(
+        text,
+        "fun BrowserToolbar(\n",
+        "KiwiUnthemedBrowserToolbar",
+        "BrowserToolbar",
+        lambda call: f"    KiwiHeaderBox {{\n{indent(call, 8)}\n    }}\n",
+        "/**\n"
         " * KiwiFox: [KiwiUnthemedBrowserToolbar] over the theme's header (frame color and images), with the\n"
         " * theme's `icons` color on the browser actions unless the caller sets one.\n"
-        " */\n"
-        "@Composable\n"
-        "fun BrowserToolbar(\n"
-        "    store: BrowserToolbarStore,\n"
-        "    cfr: BrowserToolbarCFR? = null,\n"
-        "    useMinimalBottomToolbarWhenEnteringText: Boolean = false,\n"
-        "    browserActionsColor: Color? = null,\n"
-        ") {\n"
-        "    KiwiHeaderBox {\n"
-        "        KiwiUnthemedBrowserToolbar(\n"
-        "            store = store,\n"
-        "            cfr = cfr,\n"
-        "            useMinimalBottomToolbarWhenEnteringText = useMinimalBottomToolbarWhenEnteringText,\n"
-        "            browserActionsColor = browserActionsColor ?: KiwiStyles.iconColor(),\n"
-        "        )\n"
-        "    }\n"
-        "}\n"
+        " */\n",
+        overrides={"browserActionsColor": "browserActionsColor ?: KiwiStyles.iconColor()"},
     )
 
 
@@ -904,6 +893,19 @@ def patch_main_menu_update(text: str) -> str:
     )
 
 
+def patch_menu_fragment_update(text: str) -> str:
+    """Firefox 162+ (no MainMenu.kt; the menu body is android-components' `Menu`): "Update KiwiFox" above
+    the menu, in the bottom sheet's Column, with the side padding of the menu groups."""
+    return insert_before(
+        text,
+        "                    Menu(\n                        store = menuStore,\n",
+        "                    Box(modifier = Modifier.padding(horizontal = FirefoxTheme.layout.space.static200)) {\n"
+        "                        org.mozilla.fenix.kiwifox.KiwiUpdateMenuItem()\n"
+        "                    }\n",
+        "MenuFragment Menu",
+    )
+
+
 def patch_settings_update(text: str) -> str:
     """A "KiwiFox update" entry at the top of Settings, filled in and wired up by KiwiUpdateUi.kt."""
     anchor = 'android:key="@string/pref_key_sync_debug"'
@@ -944,7 +946,11 @@ def patch_version_kiwifox(text: str) -> str:
 def apply_update_patches(root: Path) -> None:
     """KiwiFox updates surfaced like browser updates. Separate so an applied tree can take just these
     (`apply_kiwifox.py --update-only <tree>`) after copy_sources."""
-    patch(root, f"{FENIX}/java/org/mozilla/fenix/components/menu/compose/MainMenu.kt", patch_main_menu_update)
+    main_menu = f"{FENIX}/java/org/mozilla/fenix/components/menu/compose/MainMenu.kt"
+    if (root / main_menu).exists():  # Firefox 159-161
+        patch(root, main_menu, patch_main_menu_update)
+    else:
+        patch(root, f"{FENIX}/java/org/mozilla/fenix/components/menu/MenuFragment.kt", patch_menu_fragment_update)
     patch(root, f"{FENIX}/res/xml/preferences.xml", patch_settings_update)
     patch(root, "mobile/android/fenix/app/build.gradle", patch_version_kiwifox)
 
