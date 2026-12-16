@@ -16,11 +16,10 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import mozilla.components.browser.storage.sync.KiwiImportedVisit
 import mozilla.components.browser.storage.sync.kiwiImportVisits
-import mozilla.components.concept.bookmark.parser.BookmarksFileParser
-import mozilla.components.concept.bookmarks.file.BookmarksFileImporter
 import mozilla.components.concept.fetch.Request
 import mozilla.components.concept.fetch.isSuccess
-import mozilla.components.concept.passwords.file.PasswordsFileImporter
+import mozilla.components.concept.fileimporter.FileImporter
+import mozilla.components.concept.fileparser.FileParser
 import mozilla.components.concept.storage.Login
 import mozilla.components.concept.storage.LoginEntry
 import mozilla.components.concept.storage.LoginsStorage
@@ -101,13 +100,14 @@ object KiwiShareImport {
             entries["bookmarks.html"]?.let { data ->
                 state = State.Running("Importing bookmarks…")
                 val f = File(cache, "bookmarks.html").apply { writeBytes(data) }
-                val importer = BookmarksFileImporter.htmlImporter(
+                // Firefox 162+: one generic FileImporter / FileParser API for bookmarks and passwords.
+                val importer = FileImporter.htmlImporter(
                     context = app,
                     parentGuid = BookmarkRoot.Mobile.id,
-                    parser = BookmarksFileParser.jsoupParser(rootFolderName = "Chrome import"),
+                    parser = FileParser.jsoupParser(rootFolderName = "Chrome import"),
                     inserter = app.components.core.bookmarksStorage,
                 )
-                val r = importer.importBookmarksFromUri(Uri.fromFile(f))
+                val r = importer.importFromUri(Uri.fromFile(f))
                 summary = summary.copy(bookmarks = r.getOrThrow().count)
             }
 
@@ -145,8 +145,8 @@ object KiwiShareImport {
                         return res
                     }
                 }
-                val r = PasswordsFileImporter.csvImporter(context = app, loginsStorage = fixing)
-                    .importPasswordsFromUri(Uri.fromFile(f))
+                val r = FileImporter.csvImporter(context = app, loginsStorage = fixing)
+                    .importFromUri(Uri.fromFile(f))
                 val count = r.getOrThrow().count
                 val err = firstErr
                 summary = summary.copy(
