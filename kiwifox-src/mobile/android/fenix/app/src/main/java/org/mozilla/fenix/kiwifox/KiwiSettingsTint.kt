@@ -69,6 +69,7 @@ internal object KiwiSettingsTint : FragmentManager.FragmentLifecycleCallbacks() 
             runCatching { bindHistoryImportPreference(f) }
             runCatching { bindShareImportPreference(f) }
             runCatching { KiwiMenu.bindPreference(f) }
+            runCatching { KiwiWallpaper.bindPreference(f) }
         }
         val root = f.view ?: return
         val activity = f.activity ?: return

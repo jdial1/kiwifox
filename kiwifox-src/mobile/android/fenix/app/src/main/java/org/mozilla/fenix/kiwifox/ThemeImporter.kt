@@ -145,7 +145,7 @@ class ThemeImporter(private val client: Client) {
         // user.js carries the prefs that change layout on desktop (density, devPixelsPerPx).
         val userJsPath = files.filter { it.endsWith("user.js") }.minByOrNull { it.count { c -> c == '/' } }
         val userJs = userJsPath?.let { runCatching { fetchText(raw(it)) }.getOrNull() }
-        val imported = fromCss(css, repo, userJs)
+        val imported = fromCss(css, repo, userJs) { p -> if (p in files) fetchBytes(raw(p)) else null }
         val read = "read $source" + (if (userJs != null) " and $userJsPath" else "") + " from $owner/$repo"
         return Imported(imported.theme, listOf(read) + imported.notes)
     }
@@ -188,7 +188,7 @@ class ThemeImporter(private val client: Client) {
         }
         // A static theme package: the manifest plus its header images.
         manifestText?.let { return fromManifestText(it, name, others) }
-        if (cssFiles.isNotEmpty()) return fromCss(repoCss(cssFiles.keys) { cssFiles[it] }.first, name, userJs)
+        if (cssFiles.isNotEmpty()) return fromCss(repoCss(cssFiles.keys) { cssFiles[it] }.first, name, userJs) { others[it] }
         throw ThemeImportException("archive has no manifest.json or .css files; this is not a Firefox theme package")
     }
 
@@ -221,14 +221,75 @@ class ThemeImporter(private val client: Client) {
         return out.map { it.removePrefix("./").removePrefix("/") }.distinct()
     }
 
-    private fun fromCss(css: String, name: String, userJs: String? = null): Imported {
+    /** @param readFile returns a theme file's bytes by repository path (for icons), or null. */
+    private fun fromCss(
+        css: String,
+        name: String,
+        userJs: String? = null,
+        readFile: (String) -> ByteArray? = { null },
+    ): Imported {
         val (manifest, notes) = CssThemeExtractor.toManifest(css, name)
         val converted = ThemeConverter.convert(manifest, name)
         // Colors come from the manifest; radius, font, sizes and scale from the CSS rules and user.js.
         val layout = CssStyleExtractor.extract(css, userJs)
         val style = converted.theme.style.overlay(layout.style)
         val layoutNotes = if (layout.style.isEmpty) listOf("no layout settings that apply on Android") else layout.notes
-        return Imported(converted.theme.copy(style = style), notes + converted.notes + layoutNotes)
+        val icons = themeIcons(css, readFile)
+        val theme = converted.theme.copy(
+            style = style,
+            icons = icons.names,
+            pendingFiles = converted.theme.pendingFiles + icons.files,
+        )
+        return Imported(theme, notes + converted.notes + layoutNotes + listOfNotNull(icons.note))
+    }
+
+    private class Icons(val names: Map<String, String>, val files: Map<String, ByteArray>, val note: String?)
+
+    /** The toolbar icons the CSS sets ([CssIconExtractor]), read and checked; files named `icon-<key>.<ext>`. */
+    private fun themeIcons(css: String, readFile: (String) -> ByteArray?): Icons {
+        val urls = CssIconExtractor.extract(css)
+        if (urls.isEmpty()) return Icons(emptyMap(), emptyMap(), null)
+        val names = LinkedHashMap<String, String>()
+        val files = LinkedHashMap<String, ByteArray>()
+        val missed = ArrayList<String>()
+        for ((key, url) in urls) {
+            val label = CssIconExtractor.LABELS[key] ?: key
+            val bytes = runCatching { iconBytes(url, readFile) }.getOrNull()?.takeIf { it.size <= MAX_ICON_BYTES }
+            val ext = bytes?.let(KiwiThemeIcons::kind)
+            if (bytes == null || ext == null) {
+                missed.add(label)
+                continue
+            }
+            names[key] = "icon-$key.$ext"
+            files["icon-$key.$ext"] = bytes
+        }
+        val note = buildString {
+            if (names.isNotEmpty()) append("toolbar icons: ").append(names.keys.joinToString { CssIconExtractor.LABELS[it] ?: it })
+            if (missed.isNotEmpty()) {
+                if (isNotEmpty()) append("; ")
+                append("icons not readable: ").append(missed.joinToString())
+            }
+        }
+        return Icons(names, files, note)
+    }
+
+    private fun iconBytes(url: String, readFile: (String) -> ByteArray?): ByteArray? = when {
+        url.startsWith("data:", ignoreCase = true) -> decodeDataUrl(url)
+        url.startsWith("repo:") -> readFile(url.removePrefix("repo:"))
+        url.startsWith("https://") -> fetchBytes(url)
+        else -> null
+    }
+
+    private fun decodeDataUrl(url: String): ByteArray? {
+        val comma = url.indexOf(',')
+        if (comma < 0) return null
+        val meta = url.substring(5, comma)
+        val data = url.substring(comma + 1)
+        return if (meta.endsWith(";base64", ignoreCase = true)) {
+            android.util.Base64.decode(data, android.util.Base64.DEFAULT)
+        } else {
+            Uri.decode(data).toByteArray(Charsets.UTF_8)
+        }
     }
 
     // ---- network -------------------------------------------------------------------------------
@@ -284,7 +345,7 @@ class ThemeImporter(private val client: Client) {
             }
             val css = StringBuilder()
             for (p in paths.sorted().take(MAX_CSS_FILES)) {
-                css.append("\n/* $p */\n").append(cached(p) ?: "")
+                css.append("\n/* $p */\n").append(cached(p)?.let { CssBundler.rebase(it, p.substringBeforeLast('/', "")) } ?: "")
                 if (css.length > MAX_CSS_BYTES) break
             }
             return css.toString() to "${minOf(paths.size, MAX_CSS_FILES)} css file(s)"
@@ -294,5 +355,6 @@ class ThemeImporter(private val client: Client) {
         private const val MAX_CSS_FILES = 40
         private const val MAX_CSS_BYTES = 2 * 1024 * 1024
         private const val MAX_DOWNLOAD_BYTES = 8 * 1024 * 1024
+        private const val MAX_ICON_BYTES = 512 * 1024
     }
 }

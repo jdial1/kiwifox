@@ -692,11 +692,14 @@ def patch_firefox_theme_mode(text: str) -> str:
 
 def patch_home_fragment_background(text: str) -> str:
     """Desktop `ntp_background` behind the homepage (a user wallpaper still draws on top, as on desktop)."""
-    text = insert_before(
+    # Firefox 159 passes WallpaperBackground( its arguments on the next lines, 160+ calls a one-line helper.
+    # The user's own photo (KiwiWallpaper) replaces Firefox's wallpaper, whose 162 default is an opaque gradient.
+    text = replace_once(
         text,
-        # Firefox 159 passes WallpaperBackground( its arguments on the next lines, 160+ calls a one-line helper.
         "                        if (!isPrivateMode) {\n                            WallpaperBackground(",
-        f"                        if (!isPrivateMode) {KIWI_SURFACES}.HomeBackground()\n",
+        f"                        if (!isPrivateMode) {KIWI_SURFACES}.HomeBackground()\n"
+        f"                        if (!isPrivateMode && !{KIWI_SURFACES}.hidesFirefoxWallpaper()) {{\n"
+        "                            WallpaperBackground(",
         "HomeFragment wallpaper",
     )
     # Fenix sets the system bars from its own theme on every homepage show; put KiwiFox's back.
@@ -790,6 +793,22 @@ def patch_browser_toolbar_header(text: str) -> str:
         " * theme's `icons` color on the browser actions unless the caller sets one.\n"
         " */\n",
         overrides={"browserActionsColor": "browserActionsColor ?: KiwiStyles.iconColor()"},
+    )
+
+
+def patch_action_container_icons(text: str) -> str:
+    """Toolbar buttons take a theme's own icon (KiwiIcons, from userChrome.css) before Firefox's."""
+    return replace_once(
+        text,
+        "    return remember(this, context, tint) {\n"
+        "        AppCompatResources.getDrawable(context, drawableResId)?.apply { mutate().setTint(tint.toArgb()) }\n",
+        "    val kiwiIcons = mozilla.components.compose.base.theme.KiwiIcons.version\n"
+        "    return remember(this, context, tint, kiwiIcons) {\n"
+        "        (\n"
+        "            mozilla.components.compose.base.theme.KiwiIcons.drawable(context, drawableResId)\n"
+        "                ?: AppCompatResources.getDrawable(context, drawableResId)\n"
+        "        )?.apply { mutate().setTint(tint.toArgb()) }\n",
+        "ActionContainer icon",
     )
 
 
@@ -943,6 +962,35 @@ def patch_nav_graph_menu(text: str) -> str:
     )
 
 
+def patch_customization_wallpaper_xml(text: str) -> str:
+    """A "Homepage wallpaper" entry after KiwiFox's Menu entry, wired up by KiwiWallpaper.bindPreference."""
+    anchor = 'android:key="kiwifox_menu"'
+    if text.count(anchor) != 1:
+        raise AnchorMissing(f"customization_preferences.xml: expected 1 occurrence of {anchor!r}, found {text.count(anchor)}")
+    end = text.index("/>\n", text.index(anchor)) + len("/>\n")
+    entry = (
+        "        <!-- KiwiFox: theme artwork, a photo or a plain color behind the homepage (KiwiWallpaper) -->\n"
+        "        <androidx.preference.Preference\n"
+        '            android:key="kiwifox_wallpaper"\n'
+        '            android:title="Homepage wallpaper"\n'
+        '            android:summary="Theme artwork, your own photo, or a plain color"\n'
+        '            app:iconSpaceReserved="false" />\n\n'
+    )
+    return text[:end] + "\n" + entry + text[end:].lstrip("\n")
+
+
+def patch_nav_graph_wallpaper(text: str) -> str:
+    return insert_before(
+        text,
+        '    <fragment\n        android:id="@+id/kiwiThemesFragment"\n',
+        "    <fragment\n"
+        '        android:id="@+id/kiwiWallpaperFragment"\n'
+        '        android:name="org.mozilla.fenix.kiwifox.KiwiWallpaperFragment"\n'
+        '        android:label="Homepage wallpaper" />\n',
+        "nav_graph.xml wallpaper",
+    )
+
+
 def apply_menu_patches(root: Path) -> None:
     """Settings > Customize > Menu: items to hide and a compact size. Firefox 162+ (the menu built from
     BrowserMenuConfiguration sections); needs patch_customization_xml and patch_nav_graph to have run."""
@@ -953,6 +1001,8 @@ def apply_menu_patches(root: Path) -> None:
     patch(root, menu_fragment, patch_menu_fragment_size)
     patch(root, f"{FENIX}/res/xml/customization_preferences.xml", patch_customization_menu_xml)
     patch(root, f"{FENIX}/res/navigation/nav_graph.xml", patch_nav_graph_menu)
+    patch(root, f"{FENIX}/res/xml/customization_preferences.xml", patch_customization_wallpaper_xml)
+    patch(root, f"{FENIX}/res/navigation/nav_graph.xml", patch_nav_graph_wallpaper)
 
 
 def apply_parity_patches(root: Path) -> None:
@@ -965,6 +1015,7 @@ def apply_parity_patches(root: Path) -> None:
     patch(root, f"{FENIX}/java/org/mozilla/fenix/search/awesomebar/AwesomeBarComposable.kt", patch_awesomebar_scope)
     patch(root, f"{AC_TOOLBAR}/BrowserToolbar.kt", patch_browser_toolbar_header)
     patch(root, f"{AC_TOOLBAR}/ui/FullDisplayToolbar.kt", patch_browser_actions_attention)
+    patch(root, f"{AC_TOOLBAR}/ActionContainer.kt", patch_action_container_icons)
     patch(root, f"{AC_TOOLBAR}/BrowserEditToolbar.kt", patch_edit_toolbar_focus_field)
     patch(root, f"{AC_TOOLBAR}/ui/InlineAutocompleteTextField.kt", patch_inline_autocomplete_focus_text)
     patch(root, f"{AC_TOOLBAR}/ui/FullDisplayToolbar.kt", patch_display_field_over_header)

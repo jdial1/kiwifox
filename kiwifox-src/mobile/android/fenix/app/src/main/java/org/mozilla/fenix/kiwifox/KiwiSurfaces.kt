@@ -4,6 +4,7 @@
 
 package org.mozilla.fenix.kiwifox
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
@@ -28,6 +29,8 @@ import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.compositeOver
@@ -78,8 +81,13 @@ object KiwiSurfaces {
      */
     @Composable
     fun HomeBackground() {
+        KiwiWallpaper.currentPhoto()?.let { photo ->
+            PhotoBackground(photo, homeBackground() ?: MaterialTheme.colorScheme.surface)
+            return
+        }
         val color = homeBackground() ?: return
-        val header = KiwiStyles.chrome()?.header?.takeIf { it.wallpaper && it.hasPicture }
+        val header = KiwiStyles.chrome()?.header
+            ?.takeIf { it.wallpaper && it.hasPicture && KiwiWallpaper.showsThemeArtwork() }
         if (header == null) {
             Box(modifier = Modifier.fillMaxSize().background(color))
             return
@@ -98,6 +106,26 @@ object KiwiSurfaces {
                 .clipToBounds()
                 .drawBehind { drawKiwiWallpaper(header, top, headerPx, maxOf(windowPx, size.height + top)) },
         )
+    }
+
+    /** True when the user's homepage photo replaces Firefox's own wallpaper layer. */
+    fun hidesFirefoxWallpaper(): Boolean = KiwiWallpaper.currentPhoto() != null
+
+    /**
+     * The user's homepage photo (Settings > Customize > Homepage wallpaper), cropped to fill the homepage,
+     * under a veil of the page color ([scrim]) at the chosen dim so the theme's homepage text stays readable.
+     */
+    @Composable
+    private fun PhotoBackground(photo: ImageBitmap, scrim: Color) {
+        Box(modifier = Modifier.fillMaxSize().clipToBounds()) {
+            Image(
+                bitmap = photo,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+            Box(modifier = Modifier.fillMaxSize().background(scrim.copy(alpha = KiwiWallpaper.dim)))
+        }
     }
 
     /** Homepage content in the new tab page colors: `ntp_background`, `ntp_text`, `ntp_card_background`. */

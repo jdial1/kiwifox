@@ -37,7 +37,7 @@ object CssBundler {
         val out = StringBuilder("\n/* $path */\n")
         var last = 0
         for (m in IMPORT.findAll(stripComments(text))) {
-            out.append(text, last, m.range.first)
+            out.append(rebase(text.substring(last, m.range.first), dir))
             last = m.range.last + 1
             val target = m.groupValues[1]
             if (target.contains("://") || target.startsWith("//")) continue
@@ -53,8 +53,25 @@ object CssBundler {
                 },
             )
         }
-        out.append(text, last, text.length)
+        out.append(rebase(text.substring(last), dir))
         return out.toString()
+    }
+
+    private val URL = Regex("""url\(\s*(["']?)([^"')\s]+)\1\s*\)""", RegexOption.IGNORE_CASE)
+
+    /**
+     * Makes relative `url(...)` files in a stylesheet from folder [dir] repository paths (`repo:dir/file`),
+     * so they still point at the right file once stylesheets are joined. Data URLs, fragments and URLs with
+     * a scheme stay as they are.
+     */
+    internal fun rebase(css: String, dir: String): String = URL.replace(css) { m ->
+        val target = m.groupValues[2]
+        if (target.startsWith("#") || target.startsWith("/") || Regex("^[a-zA-Z][\\w+.-]*:").containsMatchIn(target)) {
+            m.value
+        } else {
+            val q = m.groupValues[1]
+            "url(${q}repo:${normalize(if (dir.isEmpty()) target else "$dir/$target")}$q)"
+        }
     }
 
     /** Comments are blanked with spaces so match positions still line up with the original text. */

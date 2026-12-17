@@ -5,6 +5,8 @@
 #                                 as in CI; KIWI_VARIANT=Release for the release variant)
 #   bash tools/local.sh build     apply, stamp and build the release APKs (signed with ~/.android/debug.keystore,
 #                                 the key CI signs with, so they install as updates)
+#   bash tools/local.sh test [P]  apply and run the KiwiFox unit tests (P: a Gradle --tests pattern, for example
+#                                 org.mozilla.fenix.kiwifox.CssIconExtractorTest)
 #   bash tools/local.sh install   install the arm64 APK of the last build on the adb phone (ADB_SERIAL to pick one)
 #   bash tools/local.sh release   publish the last build as a GitHub release (tools/release.sh: committed, pushed)
 # mach runs in the MozillaBuild shell (run-mach.cmd); its output goes to local-<command>.log in the repo root.
@@ -56,6 +58,12 @@ case "${1:-}" in
     apply_tree
     mach_script mach-compile.sh COMPILE compile
     ;;
+  test)
+    apply_tree
+    export KIWI_TESTS=${2:-org.mozilla.fenix.kiwifox.*}
+    mach_script mach-test.sh TEST test
+    grep -E "tests completed|FAILED$" local-test.log | head -20 || true
+    ;;
   build)
     apply_tree
     mach_script mach-build.sh BUILD build
@@ -69,7 +77,7 @@ case "${1:-}" in
     bash tools/release.sh
     ;;
   *)
-    sed -n '2,10p' "$0"
+    sed -n '2,12p' "$0"
     exit 1
     ;;
 esac

@@ -78,6 +78,7 @@ object KiwiThemeManager {
         synchronized(this) {
             if (loaded) return
             reload(context.applicationContext)
+            KiwiWallpaper.ensureLoaded(context.applicationContext)
             loaded = true
         }
     }
@@ -362,6 +363,7 @@ object KiwiThemeManager {
             ?: KiwiStyleSpec.EMPTY
         style = (current?.style ?: KiwiStyleSpec.EMPTY).overlay(overrides)
         KiwiStyles.current = toComposeStyle(context, style, current)
+        KiwiThemeIcons.apply(context, current)
     }
 
     private fun toComposeStyle(context: Context, spec: KiwiStyleSpec, theme: KiwiTheme?): KiwiStyle {

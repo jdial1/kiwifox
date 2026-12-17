@@ -32,6 +32,8 @@ data class KiwiTheme(
     val pendingFiles: Map<String, ByteArray> = emptyMap(),
     /** [ThemeConverter.VERSION] that produced this theme (0 = before versioning, or hand-made). */
     val converter: Int = 0,
+    /** Toolbar icons from a userChrome.css theme: icon key ([CssIconExtractor.BUTTONS]) -> file in the theme folder. */
+    val icons: Map<String, String> = emptyMap(),
 ) {
     /**
      * A desktop header for one mode: [toolbar] and [field] are desktop `toolbar` and `toolbar_field` with
@@ -79,6 +81,7 @@ data class KiwiTheme(
         json.put("dark", rolesToJson(dark))
         if (!style.isEmpty) json.put("style", style.toJson())
         if (converter > 0) json.put("converter", converter)
+        if (icons.isNotEmpty()) json.put("icons", JSONObject(icons))
         if (header.isNotEmpty()) {
             val h = JSONObject()
             for ((mode, spec) in header) {
@@ -152,6 +155,9 @@ data class KiwiTheme(
                 style = KiwiStyleSpec.fromJson(json.optJSONObject("style")),
                 header = headerFromJson(json.optJSONObject("header")),
                 converter = json.optInt("converter", 0),
+                icons = json.optJSONObject("icons")?.let { o ->
+                    o.keys().asSequence().mapNotNull { k -> o.optString(k).takeIf { it.isNotBlank() }?.let { k to it } }.toMap()
+                }.orEmpty(),
             )
         }
 

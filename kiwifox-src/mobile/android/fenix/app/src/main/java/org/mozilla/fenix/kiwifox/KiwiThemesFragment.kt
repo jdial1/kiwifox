@@ -263,6 +263,14 @@ private fun KiwiThemesScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
     ) {
+        item {
+            ThemeAndIconPickers(
+                themes = themes,
+                selected = selected,
+                defaultName = stringResource(R.string.kiwifox_theme_default),
+                onSelect = onSelect,
+            )
+        }
         item { SectionHeader(stringResource(R.string.kiwifox_section_installed)) }
         item {
             ThemeRow(
@@ -471,24 +479,27 @@ private fun ThemeRow(
     onClick: () -> Unit,
     trailing: @Composable () -> Unit,
 ) {
-    Row(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Avatar(swatch)
-        Column(modifier = Modifier.weight(1f).padding(start = 16.dp, end = 8.dp)) {
-            Text(text = name, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
-            )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Avatar(swatch)
+            Column(modifier = Modifier.weight(1f).padding(start = 16.dp, end = 8.dp)) {
+                Text(text = name, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                )
+            }
+            trailing()
         }
-        trailing()
+        // What the toolbar will look like with this theme.
+        if (swatch != null) ThemeToolbarPreview(swatch, Modifier.padding(start = 56.dp, top = 8.dp))
     }
 }
 

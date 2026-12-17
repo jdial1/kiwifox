@@ -98,7 +98,7 @@ object ThemeConverter {
      * Bumped whenever the conversion maps more of a desktop theme. Imported themes made by an older
      * version are converted again from their source (KiwiThemeManager.upgradeOutdated).
      */
-    const val VERSION = 4
+    const val VERSION = 5
 
     /**
      * @param files the theme package's files by path (an .xpi/.zip), for header images.

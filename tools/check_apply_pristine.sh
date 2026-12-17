@@ -28,6 +28,7 @@ $AC/browser-toolbar/src/main/java/mozilla/components/compose/browser/toolbar/Bro
 $AC/browser-toolbar/src/main/java/mozilla/components/compose/browser/toolbar/ui/Origin.kt
 $AC/browser-toolbar/src/main/java/mozilla/components/compose/browser/toolbar/ui/InlineAutocompleteTextField.kt
 $AC/browser-toolbar/src/main/java/mozilla/components/compose/browser/toolbar/BrowserToolbar.kt
+$AC/browser-toolbar/src/main/java/mozilla/components/compose/browser/toolbar/ActionContainer.kt
 $FENIX/java/org/mozilla/fenix/home/HomeFragment.kt
 $FENIX/java/org/mozilla/fenix/home/ui/Homepage.kt
 $FENIX/java/org/mozilla/fenix/components/menu/compose/MenuDialogBottomSheet.kt

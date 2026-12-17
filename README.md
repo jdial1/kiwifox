@@ -318,7 +318,32 @@ copies of every patched upstream file and checks the result equals the build tre
 | Firefox Color exports | yes | same format; its broken `.xpi` export is fine for us, only `manifest.json` is read |
 | Mozilla bundled themes (Alpenglow) | yes | tested; uses `hsla()` and `theme_experiment` keys |
 | Mozilla Light/Dark | n/a | they define no colors, only `color_scheme`; pick the mode in Firefox settings |
-| r/FirefoxCSS `userChrome.css` themes (GitHub repo, `.css`, or a zipped `chrome` folder) | partly | colors from literal `:root` values (see below), layout from rules and `user.js` (see Layout) |
+| r/FirefoxCSS `userChrome.css` themes (GitHub repo, `.css`, or a zipped `chrome` folder) | partly | colors from literal `:root` values (see below), layout from rules and `user.js` (see Layout), toolbar icons from `list-style-image` (see Icons) |
+
+## Icons and the homepage wallpaper
+
+A userChrome.css theme's toolbar icons come along: the `list-style-image` (or mask / background image) it
+sets on desktop's `#back-button`, `#forward-button`, `#reload-button`, `#stop-button`, `#home-button`,
+`#PanelUI-menu-button`, `#new-tab-button`, `#star-button`, `#reader-mode-button`, `#translations-button`
+and `#tracking-protection-icon` replaces the Android toolbar icon that does the same job
+(`CssIconExtractor`). Files relative to the CSS, `data:` URLs and `var()` values all work; Firefox's own
+icons (`chrome://`) are left alone. SVG icons are drawn by `KiwiSvg` (paths and basic shapes, fill and
+stroke, groups with transforms); `context-fill`, `currentColor` or no paint takes the toolbar's icon
+color, fixed colors stay. PNG, JPEG, WebP and GIF icons keep their own colors. The toolbar reads them
+through `KiwiIcons` (android-components), patched into `ActionContainer.kt`.
+
+The icon pack is a separate choice from the theme (Toolbar themes, the "Icon pack" dropdown under
+"Theme", `KiwiIconPacks`): **From theme** (default: the theme's own icons, else Firefox's), **Firefox**,
+**Chrome** (Material Symbols, Apache 2.0) and **Edge** (Fluent UI System Icons, MIT), both bundled in
+`assets/kiwifox/icons/` with a NOTICE, plus one pack per installed theme that has icons, usable with any
+theme. Each installed theme's row shows a toolbar preview in its colors with the chosen pack.
+
+Settings > Customize > Homepage wallpaper (`KiwiWallpaper`) picks what is behind the homepage: the
+theme's artwork (default: an image theme's header picture continues down the page), a photo from the
+phone (cropped to fill, under a veil of the page color whose strength the Dim slider sets, so the
+theme's homepage text stays readable), or the plain new tab page color. The photo replaces Firefox's own
+wallpaper (in 162 the default one is an opaque gradient); with the other two choices, a wallpaper chosen in
+Firefox's Wallpapers setting still draws on top.
 
 ## Moving in from Chrome (history, passwords, bookmarks)
 
@@ -408,6 +433,7 @@ with `tools/local.sh`, from Git Bash, in the Firefox tree named in `local.conf` 
 bash tools/local.sh setup     # once per Firefox tag: shallow clone into TREE, mach bootstrap, first artifact build
 bash tools/local.sh compile   # apply KiwiFox to the clean tree, fenix:compileDebugKotlin (-Werror, as CI)
 bash tools/local.sh build     # apply, stamp build.json, mach build + fenix:assembleRelease
+bash tools/local.sh test [P]  # apply, run KiwiFox's unit tests (P: a --tests pattern; first run about 3 min)
 bash tools/local.sh install   # adb install -r the arm64 APK (ADB_SERIAL=<ip:port> to pick the phone)
 bash tools/local.sh release   # tools/release.sh: GitHub release build-<number> with the three APKs
 ```
