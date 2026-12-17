@@ -62,8 +62,7 @@ internal object KiwiSettingsTint : FragmentManager.FragmentLifecycleCallbacks() 
         val activity = f.activity ?: return
         activity.window.decorView.post {
             if (activity.isFinishing || activity.isDestroyed) return@post
-            val fa = activity as? FragmentActivity ?: return@post
-            if (!settingsResumed(fa.supportFragmentManager)) runCatching { KiwiThemeManager.applyToActivity(activity) }
+            if (!settingsResumed(activity.supportFragmentManager)) runCatching { KiwiThemeManager.applyToActivity(activity) }
         }
     }
 
