@@ -205,7 +205,7 @@ internal object KiwiViewTint {
                 if (d.getId(i) != android.R.id.mask) d.getDrawable(i)?.let { tintDrawable(it, map, depth + 1) }
             }
             is DrawableWrapper -> d.drawable?.let { tintDrawable(it, map, depth + 1) }
-            is DrawableContainer -> d.current?.takeIf { it !== d }?.let { tintDrawable(it, map, depth + 1) }
+            is DrawableContainer -> d.current.takeIf { it !== d }?.let { tintDrawable(it, map, depth + 1) }
         }
     }
 
