@@ -398,6 +398,38 @@ that only trusts unconditional `:root` rules and refuses anything else
 `ActiveCaption`). On the 12 themes it resolves 2: cascade (both modes) and
 MaterialFox (light only). Everything else fails loudly rather than guessing.
 
+## Local compile check, build and release (Windows)
+
+CI is the slow path (about 20 minutes to a compile error, 45 to a release). The same steps run on this PC
+with `tools/local.sh`, from Git Bash, in the Firefox tree named in `local.conf` (`TAG`, `TREE`, and
+`STATE`, mach's SDK/JDK folder; both on C: because F: is full):
+
+```
+bash tools/local.sh setup     # once per Firefox tag: shallow clone into TREE, mach bootstrap, first artifact build
+bash tools/local.sh compile   # apply KiwiFox to the clean tree, fenix:compileDebugKotlin (-Werror, as CI)
+bash tools/local.sh build     # apply, stamp build.json, mach build + fenix:assembleRelease
+bash tools/local.sh install   # adb install -r the arm64 APK (ADB_SERIAL=<ip:port> to pick the phone)
+bash tools/local.sh release   # tools/release.sh: GitHub release build-<number> with the three APKs
+```
+
+Each step writes `local-<step>.log` in the repo root and prints OK or FAILED with the first errors.
+For speed: `compile` uses the debug variant (same sources and -Werror as the release compile, no R8 or
+release lint; `KIWI_VARIANT=Release` for the release one); `mach build` runs only when the objdir is new or
+was configured for another tag or mozconfig (`tools/mach-common.sh`); Gradle runs with the local build cache
+and a 4 GB Kotlin daemon on top of Firefox's own settings (parallel, configuration cache, 7 GB heap).
+
+Measured 2026-12-17 on FIREFOX_162_0_1_RELEASE (12 threads, 24 GB, tree on C:): `setup` 16 min;
+first `compile` 7 min 47 s (every module's debug variant), then 16 s when nothing changed; first `build`
+9 min. The local APKs carry the same signing certificate as CI's (checked with `apksigner`).
+If Gradle fails with "No such host is known" after a network outage, its daemon kept the failed lookup:
+stop it (`./mach gradle --stop` through `run-mach.cmd`) and run the step again.
+`compile` and `build` reset the tree to upstream before applying, so they always build the repo as it is
+on disk (uncommitted changes included). Local APKs are signed with `~/.android/debug.keystore`, the key
+CI signs with (secret `SIGNING_KEYSTORE_BASE64`), so they install over a CI build and KiwiUpdater offers
+them. `release` refuses a build made with uncommitted changes or from a commit that is not pushed: commit,
+push, `build`, then `release`. When CI also builds that push, the newer of the two releases is the one
+installed apps take.
+
 ## Windows (no WSL) local build
 
 `local_build.sh` needs Linux/macOS. On Windows, Mozilla's plain bootstrapper
@@ -410,9 +442,8 @@ refuses Android, but the MozillaBuild one supports Android artifact mode:
 2. Clone and inject as in `local_build.sh` (`git clone --depth 1 -b <TAG>`,
    `python inject_theme.py <src> theme/<name>.json app.json`).
 3. `run-mach.cmd <script.sh>` runs a bash script inside MozillaBuild with
-   `MOZCONFIG`, `MOZBUILD_STATE_PATH=F:\mozilla-state` and cwd set to the
-   source tree. `bootstrap.sh` is the bootstrap step; see `build.sh` for the
-   build step.
+   `MOZCONFIG`, `MOZBUILD_STATE_PATH` (`STATE` in `local.conf`) and cwd set to the
+   tree (`TREE`). `tools/local.sh` wraps it; `tools/mach-*.sh` are the steps it runs there.
 
 Verified 2026-11-04 on FIREFOX_159_0_1_RELEASE + cascade: bootstrap, `mach build`
 (artifact mode) and `mach gradle fenix:assembleRelease` succeed (Gradle 21m48s,
@@ -443,7 +474,7 @@ Firefox tree; check them when the tag changes.)
 
 | Step | Time |
 |---|---|
-| Release build after a Kotlin change (`build.sh`: R8 + lintVital + package) | 3-6 min |
+| Release build after a Kotlin change (`tools/local.sh build`: R8 + lintVital + package) | 3-6 min |
 | First debug build (`dev.sh`, one-time: every module's debug variant) | 7 min 54 s |
 | Debug build after a one-file change (`dev.sh`) | 33 s |
 
