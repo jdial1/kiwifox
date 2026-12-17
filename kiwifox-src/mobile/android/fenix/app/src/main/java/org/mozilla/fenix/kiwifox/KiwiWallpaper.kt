@@ -92,11 +92,11 @@ object KiwiWallpaper {
         THEME("Theme artwork", "Image themes continue their header picture down the homepage"),
         PHOTO("Your photo", "A picture from this phone, behind the homepage"),
         PLAIN("Plain color", "The theme's new tab page color, no picture"),
-        LIVE("Live wallpaper", "An animated scene, chosen below"),
+        LIVE("Live wallpaper", "A looping animation, chosen below"),
     }
 
     /** The chosen live wallpaper, used in [Mode.LIVE]. */
-    var live by mutableStateOf(KiwiLiveWallpaper.STARS)
+    var live by mutableStateOf(KiwiLiveWallpaper.NIGHT_KITCHEN)
         private set
 
     /** The live wallpaper to draw, or null when the mode is not [Mode.LIVE]. */
@@ -127,7 +127,7 @@ object KiwiWallpaper {
         mode = p.getString(KEY_MODE, null)?.let { runCatching { Mode.valueOf(it) }.getOrNull() } ?: Mode.THEME
         dim = p.getFloat(KEY_DIM, DEFAULT_DIM)
         live = p.getString(KEY_LIVE, null)?.let { runCatching { KiwiLiveWallpaper.valueOf(it) }.getOrNull() }
-            ?: KiwiLiveWallpaper.STARS
+            ?: KiwiLiveWallpaper.NIGHT_KITCHEN
         if (mode == Mode.PHOTO) photo = readPhoto(context)
     }
 
