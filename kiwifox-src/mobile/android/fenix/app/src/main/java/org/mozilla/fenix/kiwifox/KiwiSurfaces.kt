@@ -85,6 +85,14 @@ object KiwiSurfaces {
             PhotoBackground(photo, homeBackground() ?: MaterialTheme.colorScheme.surface)
             return
         }
+        KiwiWallpaper.currentLive()?.let { live ->
+            val scrim = homeBackground() ?: MaterialTheme.colorScheme.surface
+            Box(modifier = Modifier.fillMaxSize().clipToBounds()) {
+                LiveWallpaperCanvas(live, Modifier.fillMaxSize())
+                Box(modifier = Modifier.fillMaxSize().background(scrim.copy(alpha = KiwiWallpaper.dim)))
+            }
+            return
+        }
         val color = homeBackground() ?: return
         val header = KiwiStyles.chrome()?.header
             ?.takeIf { it.wallpaper && it.hasPicture && KiwiWallpaper.showsThemeArtwork() }
@@ -109,7 +117,7 @@ object KiwiSurfaces {
     }
 
     /** True when the user's homepage photo replaces Firefox's own wallpaper layer. */
-    fun hidesFirefoxWallpaper(): Boolean = KiwiWallpaper.currentPhoto() != null
+    fun hidesFirefoxWallpaper(): Boolean = KiwiWallpaper.currentPhoto() != null || KiwiWallpaper.currentLive() != null
 
     /**
      * The user's homepage photo (Settings > Customize > Homepage wallpaper), cropped to fill the homepage,

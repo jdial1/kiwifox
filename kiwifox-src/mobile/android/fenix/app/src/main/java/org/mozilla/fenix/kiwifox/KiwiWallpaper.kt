@@ -19,6 +19,7 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,6 +30,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -44,6 +46,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -79,6 +82,7 @@ object KiwiWallpaper {
     private const val PREFS = "kiwifox_wallpaper"
     private const val KEY_MODE = "mode"
     private const val KEY_DIM = "dim"
+    private const val KEY_LIVE = "live"
     private const val PHOTO_FILE = "kiwifox/wallpaper.webp"
     private const val DEFAULT_DIM = 0.35f
     private const val MAX_DIM = 0.8f
@@ -88,6 +92,20 @@ object KiwiWallpaper {
         THEME("Theme artwork", "Image themes continue their header picture down the homepage"),
         PHOTO("Your photo", "A picture from this phone, behind the homepage"),
         PLAIN("Plain color", "The theme's new tab page color, no picture"),
+        LIVE("Live wallpaper", "An animated scene, chosen below"),
+    }
+
+    /** The chosen live wallpaper, used in [Mode.LIVE]. */
+    var live by mutableStateOf(KiwiLiveWallpaper.STARS)
+        private set
+
+    /** The live wallpaper to draw, or null when the mode is not [Mode.LIVE]. */
+    fun currentLive(): KiwiLiveWallpaper? = live.takeIf { mode == Mode.LIVE }
+
+    fun setLive(context: Context, value: KiwiLiveWallpaper) {
+        live = value
+        prefs(context).edit().putString(KEY_LIVE, value.name).apply()
+        setMode(context, Mode.LIVE)
     }
 
     /** The chosen mode and dim, as Compose state so the homepage redraws when they change. */
@@ -108,6 +126,8 @@ object KiwiWallpaper {
         val p = prefs(context)
         mode = p.getString(KEY_MODE, null)?.let { runCatching { Mode.valueOf(it) }.getOrNull() } ?: Mode.THEME
         dim = p.getFloat(KEY_DIM, DEFAULT_DIM)
+        live = p.getString(KEY_LIVE, null)?.let { runCatching { KiwiLiveWallpaper.valueOf(it) }.getOrNull() }
+            ?: KiwiLiveWallpaper.STARS
         if (mode == Mode.PHOTO) photo = readPhoto(context)
     }
 
@@ -236,6 +256,9 @@ object KiwiWallpaper {
                 )
             }
 
+            Heading("Live wallpaper")
+            LivePicker(context)
+
             Heading("Photo")
             val current = photo
             if (current != null) {
@@ -288,11 +311,69 @@ object KiwiWallpaper {
                 }
             }
             Text(
-                "Your photo replaces Firefox's own wallpaper. With the other two choices, a wallpaper chosen in " +
+                "Your photo or a live wallpaper replaces Firefox's own wallpaper; the dim applies to both. With " +
+                    "the other choices, a wallpaper chosen in " +
                     "Firefox's Wallpapers setting draws on top. Private tabs keep their plain look.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            )
+        }
+    }
+
+    /** The live wallpapers, each animated in a small tile; a tap picks it. */
+    @Composable
+    private fun LivePicker(context: Context) {
+        val selected = if (mode == Mode.LIVE) live else null
+        KiwiLiveWallpaper.entries.chunked(2).forEach { row ->
+            Row(
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                row.forEach { wallpaper ->
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(12.dp))
+                            .border(
+                                if (wallpaper == selected) 3.dp else 1.dp,
+                                if (wallpaper == selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                                RoundedCornerShape(12.dp),
+                            )
+                            .clickable { setLive(context, wallpaper) },
+                    ) {
+                        Box(modifier = Modifier.fillMaxWidth().height(150.dp).clipToBounds()) {
+                            LiveWallpaperCanvas(wallpaper, Modifier.fillMaxSize())
+                            Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface.copy(alpha = dim)))
+                        }
+                        Text(
+                            wallpaper.label,
+                            style = MaterialTheme.typography.labelLarge,
+                            modifier = Modifier.padding(start = 10.dp, top = 6.dp, end = 10.dp),
+                        )
+                        Text(
+                            wallpaper.summary,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                            modifier = Modifier.padding(start = 10.dp, end = 10.dp, bottom = 8.dp),
+                        )
+                    }
+                }
+                if (row.size == 1) Box(modifier = Modifier.weight(1f))
+            }
+        }
+        if (mode == Mode.LIVE) {
+            Text(
+                "Dim: ${(dim * 100).toInt()}%. More dim keeps the homepage text easy to read.",
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
+            )
+            Slider(
+                value = dim,
+                onValueChange = { setDim(context, it) },
+                valueRange = 0f..MAX_DIM,
+                modifier = Modifier.padding(horizontal = 16.dp),
             )
         }
     }

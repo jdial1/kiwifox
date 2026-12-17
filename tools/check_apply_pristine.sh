@@ -15,6 +15,9 @@ $FENIX/java/org/mozilla/fenix/settings/CustomizationFragment.kt
 $FENIX/res/xml/customization_preferences.xml
 $FENIX/res/navigation/nav_graph.xml
 $FENIX/res/values/strings.xml
+$FENIX/AndroidManifest.xml
+$FENIX/java/org/mozilla/fenix/iconpicker/AppIcon.kt
+$FENIX/java/org/mozilla/fenix/iconpicker/AppIconRepository.kt
 $FENIX/res/values/preference_keys.xml
 $FENIX/java/org/mozilla/fenix/HomeActivity.kt
 $FENIX/java/org/mozilla/fenix/components/toolbar/BrowserToolbarMiddleware.kt

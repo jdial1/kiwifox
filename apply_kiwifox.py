@@ -991,6 +991,93 @@ def patch_nav_graph_wallpaper(text: str) -> str:
     )
 
 
+# KiwiFox app icons (res/drawable-xxxhdpi/kiwifox_*, made by tools/make_kiwi_app_icons.py from Fluent Emoji, MIT): suffix, name, title.
+KIWI_APP_ICONS = [
+    ("KiwiFoxKiwi", "kiwi", "Kiwi Fox"),
+]
+
+
+def patch_app_icon_enum(text: str) -> str:
+    """The KiwiFox icons as AppIcon entries: the round icon over the picker's default white."""
+    entries = "".join(
+        f"    {suffix}(\n"
+        f'        aliasSuffix = "{suffix}",\n'
+        f"        iconForegroundId = R.drawable.kiwifox_icon_{name},\n"
+        f"        titleId = R.string.kiwifox_app_icon_{name},\n"
+        "    ),\n"
+        for suffix, name, _ in KIWI_APP_ICONS
+    )
+    return replace_once(
+        text,
+        "        titleId = R.string.alternative_app_icon_option_cool,\n    );\n",
+        "        titleId = R.string.alternative_app_icon_option_cool,\n    ),\n\n    // KiwiFox\n"
+        + entries.rstrip(",\n") + ";\n",
+        "AppIcon KiwiFox entries",
+    )
+
+
+def patch_app_icon_repository(text: str) -> str:
+    """A KiwiFox group at the top of the app icon picker."""
+    icons = "".join(f"                        AppIcon.{suffix},\n" for suffix, _, _ in KIWI_APP_ICONS)
+    return insert_before(
+        text,
+        "                IconGroupTitle(R.string.alternative_app_icon_group_featured) to\n",
+        "                IconGroupTitle(R.string.kiwifox_app_icon_group) to\n"
+        "                    listOf(\n" + icons + "                    ),\n",
+        "AppIconRepository KiwiFox group",
+    )
+
+
+def patch_manifest_app_icons(text: str) -> str:
+    """Launcher aliases for the KiwiFox icons, like Firefox's own (disabled until picked)."""
+    aliases = "".join(
+        "        <activity-alias\n"
+        f'            android:name="${{applicationId}}.{suffix}"\n'
+        '            android:enabled="false"\n'
+        '            android:exported="true"\n'
+        f'            android:icon="@mipmap/kiwifox_launcher_{name}"\n'
+        f'            android:roundIcon="@mipmap/kiwifox_launcher_{name}"\n'
+        '            android:targetActivity="HomeActivity">\n'
+        "            <intent-filter>\n"
+        '                <action android:name="android.intent.action.MAIN" />\n'
+        '                <category android:name="android.intent.category.LAUNCHER" />\n'
+        "            </intent-filter>\n"
+        "            <meta-data\n"
+        '                android:name="android.app.shortcuts"\n'
+        '                android:resource="@xml/shortcuts" />\n'
+        "        </activity-alias>\n"
+        for suffix, name, _ in KIWI_APP_ICONS
+    )
+    return insert_before(
+        text,
+        '        <activity-alias\n            android:name="${applicationId}.AppCool"\n',
+        "        <!-- KiwiFox app icons -->\n" + aliases,
+        "AndroidManifest KiwiFox icon aliases",
+    )
+
+
+def patch_app_icon_strings(text: str) -> str:
+    titles = "".join(f'    <string name="kiwifox_app_icon_{name}">{title}</string>\n' for _, name, title in KIWI_APP_ICONS)
+    return insert_after(
+        text,
+        '    <string name="alternative_app_icon_group_featured">Featured</string>\n',
+        "    <!-- KiwiFox: the app icon picker\'s KiwiFox group and its icons -->\n"
+        '    <string name="kiwifox_app_icon_group">KiwiFox</string>\n' + titles,
+        "strings.xml app icons",
+    )
+
+
+def apply_app_icon_patches(root: Path) -> None:
+    """KiwiFox icons in Settings > Customize > App icon (Firefox 152+ app icon picker)."""
+    icons = f"{FENIX}/java/org/mozilla/fenix/iconpicker"
+    if not (root / f"{icons}/AppIcon.kt").exists():
+        return
+    patch(root, f"{icons}/AppIcon.kt", patch_app_icon_enum)
+    patch(root, f"{icons}/AppIconRepository.kt", patch_app_icon_repository)
+    patch(root, f"{FENIX}/AndroidManifest.xml", patch_manifest_app_icons)
+    patch(root, f"{FENIX}/res/values/strings.xml", patch_app_icon_strings)
+
+
 def apply_menu_patches(root: Path) -> None:
     """Settings > Customize > Menu: items to hide and a compact size. Firefox 162+ (the menu built from
     BrowserMenuConfiguration sections); needs patch_customization_xml and patch_nav_graph to have run."""
@@ -1242,6 +1329,7 @@ def main() -> None:
         apply_update_patches(root)
         apply_import_patches(root)
         apply_menu_patches(root)
+        apply_app_icon_patches(root)
     except AnchorMissing as e:
         sys.exit(f"APPLY FAILED: {e}")
 

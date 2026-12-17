@@ -13,6 +13,7 @@ REPO=jdial1/kiwifox
 
 read -r NUMBER COMMIT DIRTY < <(python -c "import json,sys; j=json.load(open(sys.argv[1])); print(j['build'], j['commit'], str(j['dirty']).lower())" "$STAMP" | tr -d '\r')
 [ "$DIRTY" = "false" ] || { echo "build $NUMBER was made with uncommitted changes: commit, rebuild, then release"; exit 1; }
+grep -q '"dev": true' "$STAMP" && { echo "build $NUMBER is a quick dev build: run 'bash tools/local.sh build' for a release"; exit 1; }
 for f in "$APKS"/fenix-*-release.apk; do
   [ "$f" -nt "$STAMP" ] || { echo "$f is older than the build stamp: run "bash tools/local.sh build" first"; exit 1; }
 done

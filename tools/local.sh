@@ -5,6 +5,9 @@
 #                                 as in CI; KIWI_VARIANT=Release for the release variant)
 #   bash tools/local.sh build     apply, stamp and build the release APKs (signed with ~/.android/debug.keystore,
 #                                 the key CI signs with, so they install as updates)
+#   bash tools/local.sh dev       quick phone build: apply, build the arm64 APK without R8 shrinking and release
+#                                 lint, and install it on the adb phone (several times faster than build; not for
+#                                 releases)
 #   bash tools/local.sh test [P]  apply and run the KiwiFox unit tests (P: a Gradle --tests pattern, for example
 #                                 org.mozilla.fenix.kiwifox.CssIconExtractorTest)
 #   bash tools/local.sh install   install the arm64 APK of the last build on the adb phone (ADB_SERIAL to pick one)
@@ -34,7 +37,9 @@ mach_script() {
 # The tree back to upstream TAG, then KiwiFox applied (apply_kiwifox.py anchors need pristine files).
 apply_tree() {
   [ -d "$TREE/.git" ] || { echo "no Firefox tree at $TREE: run 'bash tools/local.sh setup'"; exit 1; }
-  git -C "$TREE" checkout -q -- .
+  # KiwiFox changes only mobile/android: resetting just that folder skips a check of the whole Firefox tree.
+  # core.fsmonitor (set by setup) makes Git's checks fast on Windows.
+  git -C "$TREE" checkout -q -- mobile/android
   # KiwiFox's own added files; ignored files (objdir, Gradle caches) stay.
   git -C "$TREE" clean -fdq -- mobile/android
   python apply_kiwifox.py "$TREE" app.json >local-apply.log 2>&1 || { tail -5 local-apply.log; exit 1; }
@@ -47,6 +52,8 @@ case "${1:-}" in
       # Long paths: some Firefox test files pass Windows' 260-character limit and fail the checkout.
       git -c core.longpaths=true clone --depth 1 -b "$TAG" https://github.com/mozilla-firefox/firefox "$TREE"
       git -C "$TREE" config core.longpaths true
+      git -C "$TREE" config core.fsmonitor true
+      git -C "$TREE" config core.untrackedCache true
     elif [ "$(git -C "$TREE" rev-parse -q --verify "refs/tags/$TAG^{commit}" || true)" != "$(git -C "$TREE" rev-parse HEAD)" ]; then
       git -C "$TREE" fetch --depth 1 origin tag "$TAG"
       git -C "$TREE" checkout -q -f "$TAG"
@@ -64,6 +71,13 @@ case "${1:-}" in
     mach_script mach-test.sh TEST test
     grep -E "tests completed|FAILED$" local-test.log | head -20 || true
     ;;
+  dev)
+    start=$SECONDS
+    apply_tree
+    KIWI_DEV=1 mach_script mach-build.sh BUILD dev
+    adb ${ADB_SERIAL:+-s "$ADB_SERIAL"} install -r "$APKS/fenix-arm64-v8a-release.apk" </dev/null
+    echo "dev build and install: $(( (SECONDS - start) / 60 )) min $(( (SECONDS - start) % 60 )) s"
+    ;;
   build)
     apply_tree
     mach_script mach-build.sh BUILD build
@@ -77,7 +91,7 @@ case "${1:-}" in
     bash tools/release.sh
     ;;
   *)
-    sed -n '2,12p' "$0"
+    sed -n '2,15p' "$0"
     exit 1
     ;;
 esac

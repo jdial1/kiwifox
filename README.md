@@ -345,6 +345,18 @@ theme's homepage text stays readable), or the plain new tab page color. The phot
 wallpaper (in 162 the default one is an opaque gradient); with the other two choices, a wallpaper chosen in
 Firefox's Wallpapers setting still draws on top.
 
+**Live wallpapers** (`KiwiLiveWallpapers.kt`) are animated scenes in the spirit of popular Wallpaper
+Engine wallpapers, drawn in code (no pictures, no network): Rain on glass, Starry night, Aurora, Fireflies,
+Retro sunset, Ocean waves and Kiwi drift. Like the photo, a live wallpaper replaces Firefox's wallpaper and
+takes the Dim veil. It animates only while the homepage is on screen, and stands still when the system's
+animations are off.
+
+Six more live wallpapers are looping animations: Night kitchen, Rooftop, Hex grid, Rainbow rings, Coral cube
+and Violet cube. The source GIFs are in `tools/loop-src/`; `tools/make_loop_wallpapers.py` converts them to
+animated WebP at 1080 px wide and prints each one's top and bottom edge colors. The phone plays them with
+`AnimatedImageDrawable`, scaled to fit without stretching, and fills the screen above and below with the edge
+colors (`KiwiLoopWallpaper.kt`).
+
 ## Moving in from Chrome (history, passwords, bookmarks)
 
 Google gives no other browser access to Chrome sync, so nothing here signs in to Google; data comes over
@@ -433,6 +445,7 @@ with `tools/local.sh`, from Git Bash, in the Firefox tree named in `local.conf` 
 bash tools/local.sh setup     # once per Firefox tag: shallow clone into TREE, mach bootstrap, first artifact build
 bash tools/local.sh compile   # apply KiwiFox to the clean tree, fenix:compileDebugKotlin (-Werror, as CI)
 bash tools/local.sh build     # apply, stamp build.json, mach build + fenix:assembleRelease
+bash tools/local.sh dev       # quick phone build: release APK for arm64 only, no R8 or release lint, installed
 bash tools/local.sh test [P]  # apply, run KiwiFox's unit tests (P: a --tests pattern; first run about 3 min)
 bash tools/local.sh install   # adb install -r the arm64 APK (ADB_SERIAL=<ip:port> to pick the phone)
 bash tools/local.sh release   # tools/release.sh: GitHub release build-<number> with the three APKs
@@ -501,8 +514,14 @@ Firefox tree; check them when the tag changes.)
 | Step | Time |
 |---|---|
 | Release build after a Kotlin change (`tools/local.sh build`: R8 + lintVital + package) | 3-6 min |
+| Quick phone build after a one-line change (`tools/local.sh dev`, 2026-12-17: apply, Gradle 45 s, install) | 1 min 23 s |
 | First debug build (`dev.sh`, one-time: every module's debug variant) | 7 min 54 s |
 | Debug build after a one-file change (`dev.sh`) | 33 s |
+
+`tools/local.sh dev` builds the release variant with `-PdisableOptimization` (no R8 shrinking, the switch
+Mozilla's CI uses for test builds), `-PbenchmarkTest` (the arm64 APK only) and `-x lintVitalRelease`, and
+installs it over the phone's KiwiFox as an update. Its stamp says `"dev": true`, and `tools/local.sh release`
+refuses it: releases come from `tools/local.sh build`.
 
 Loop for code changes: edit under `kiwifox-src/`, then
 
