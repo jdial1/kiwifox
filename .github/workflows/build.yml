@@ -108,18 +108,19 @@ jobs:
 
       # The runner has 7.9 GB of RAM and one 72 GB disk (/mnt is on it too). Firefox's Gradle settings
       # (-Xmx7g, MaxMetaspaceSize=6g, parallel workers) lost the runner twice on Firefox 162 ("starves it for
-      # CPU/Memory"); 12 GB of swap then filled the disk. So: a heap that fits, 2 workers, 4 GB more swap, and
-      # a memory/disk log so a next failure shows the cause. ~/.gradle/gradle.properties overrides the tree's.
+      # CPU/Memory"); 12 GB of swap then filled the disk. So: a smaller heap, 2 workers, more swap, and
+      # a memory/disk log so a next failure shows the cause. R8 (minifyReleaseWithR8) runs in the Gradle heap and
+      # ran out of memory with -Xmx4g, so the heap is 6 GB and swap 8 GB more. ~/.gradle/gradle.properties overrides the tree's.
       - name: Limit build memory
         if: steps.tag.outputs.skip != 'true'
         run: |
-          sudo fallocate -l 4G /mnt/kiwifox.swap
+          sudo fallocate -l 8G /mnt/kiwifox.swap
           sudo chmod 600 /mnt/kiwifox.swap
           sudo mkswap /mnt/kiwifox.swap
           sudo swapon /mnt/kiwifox.swap
           mkdir -p ~/.gradle
           printf '%s\n' \
-            'org.gradle.jvmargs=-Xmx4g -Xms1g -XX:MaxMetaspaceSize=1536m -XX:+HeapDumpOnOutOfMemoryError -XX:+UseParallelGC -XX:ReservedCodeCacheSize=512m' \
+            'org.gradle.jvmargs=-Xmx6g -Xms1g -XX:MaxMetaspaceSize=1536m -XX:+UseParallelGC -XX:ReservedCodeCacheSize=512m' \
             'org.gradle.workers.max=2' \
             'kotlin.daemon.jvmargs=-Xmx2g' >> ~/.gradle/gradle.properties
           free -m; df -h /
