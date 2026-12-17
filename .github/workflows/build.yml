@@ -7,9 +7,6 @@ name: Build KiwiFox
 # Needs the repository secret SIGNING_KEYSTORE_BASE64: the keystore the installed app was signed with
 # (base64 of ~/.android/debug.keystore on the build PC). Without it the APK couldn't install as an update,
 # so the workflow fails instead of publishing one.
-# Releases go to the public repository in RELEASES_REPO (this one is private, and the app reads releases without
-# signing in). Needs the secret KIWIFOX_RELEASES_TOKEN: a fine-grained token with Contents read/write on that
-# repository only. The source commit of each build gets the tag build-<number> in this repository.
 # Scheduled runs build the branch in the repository variable KIWIFOX_BRANCH (default: the default branch).
 #
 # On push: every push to the KiwiFox branch that changes more than documentation is built and published too,
@@ -39,9 +36,6 @@ permissions:
   contents: write
   issues: write
 
-env:
-  RELEASES_REPO: jdial1/kiwifox-releases
-
 concurrency:
   group: kiwifox-build
   cancel-in-progress: false
@@ -67,7 +61,7 @@ jobs:
           TAG="$INPUT_TAG"
           if [ "$EVENT" = "push" ]; then
             # Same Firefox as the newest KiwiFox release (its title ends in "(Firefox <version>)"); always build.
-            CURRENT=$(gh release view -R "$RELEASES_REPO" --json name -q .name 2>/dev/null | sed -nE 's/.*\(Firefox ([0-9.]+)\)$/\1/p' || true)
+            CURRENT=$(gh release view --json name -q .name 2>/dev/null | sed -nE 's/.*\(Firefox ([0-9.]+)\)$/\1/p' || true)
             if [ -n "$CURRENT" ]; then TAG="FIREFOX_$(echo "$CURRENT" | tr . _)_RELEASE"; fi
             FORCE=true
           fi
@@ -82,7 +76,7 @@ jobs:
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           # Release titles end in "(Firefox <version>)", so the newest release says what it was built on.
-          if [ "$FORCE" != "true" ] && gh release list -R "$RELEASES_REPO" -L 100 --json name -q '.[].name' | grep -qF "(Firefox $VERSION)"; then
+          if [ "$FORCE" != "true" ] && gh release list -L 100 --json name -q '.[].name' | grep -qF "(Firefox $VERSION)"; then
             echo "KiwiFox is already built on Firefox $VERSION: nothing to do"
             echo "skip=true" >> "$GITHUB_OUTPUT"
           else
@@ -93,12 +87,7 @@ jobs:
         if: steps.tag.outputs.skip != 'true'
         env:
           KEYSTORE: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
-          RELEASES_TOKEN: ${{ secrets.KIWIFOX_RELEASES_TOKEN }}
         run: |
-          if [ -z "$RELEASES_TOKEN" ]; then
-            echo "::error::KIWIFOX_RELEASES_TOKEN is not set: the build could not be published to $RELEASES_REPO"
-            exit 1
-          fi
           if [ -z "$KEYSTORE" ]; then
             echo "::error::SIGNING_KEYSTORE_BASE64 is not set: a build signed with another key can't update the installed app"
             exit 1
@@ -170,7 +159,7 @@ jobs:
       - name: Publish the release
         if: steps.tag.outputs.skip != 'true'
         env:
-          GH_TOKEN: ${{ secrets.KIWIFOX_RELEASES_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           N=${{ steps.stamp.outputs.number }}
           mkdir out
@@ -185,11 +174,8 @@ jobs:
             echo
             if [ -n "$PREV" ]; then echo "KiwiFox changes since $PREV:"; git log --format='- %s' "$PREV..HEAD"; fi
           } > out/notes.md
-          gh release create "build-$N" out/kiwifox-*.apk -R "$RELEASES_REPO" \
+          gh release create "build-$N" out/kiwifox-*.apk --target "$(git rev-parse HEAD)" \
             --title "KiwiFox build $N (Firefox ${{ steps.tag.outputs.version }})" --notes-file out/notes.md --latest
-          # The tag in this repository marks the source of the build (the next build's notes list changes since it).
-          git tag "build-$N" HEAD
-          git push origin "refs/tags/build-$N"
 
       - name: Memory during the build
         if: always() && steps.tag.outputs.skip != 'true'
