@@ -25,13 +25,17 @@ import java.util.WeakHashMap
 /**
  * Themes Fenix's classic settings screens (androidx.preference XML), which no Compose theme reaches and
  * which only bundled themes could recolor through prebuilt resource overlays. For every theme, each
- * preference screen gets the theme's content-page palette (desktop's new tab page colors: `ntp_*`, or
- * the theme's background for KiwiFox's own themes): page background, titles, summaries, icons, and
- * switches / radio buttons / check boxes in the theme's accent.
+ * preference screen gets the palette the Compose screens and menus get from the same theme (the Material
+ * `background` / `onBackground` roles: an AMO theme's toolbar color and its text): page background,
+ * titles, summaries, icons, the navigation bar below the list, and switches / radio buttons / check boxes
+ * in the theme's accent. Not desktop's new tab colors (`ntp_*`): most themes leave those unset, and the
+ * screens then showed Firefox's stock gray under a themed app bar.
  */
 internal object KiwiSettingsTint : FragmentManager.FragmentLifecycleCallbacks() {
     private const val SECONDARY_TEXT_ALPHA = 0.72f
     private const val OFF_ALPHA = 0.38f
+    private const val MIN_ACCENT_CONTRAST = 2.0
+    private const val LIGHT_LUMINANCE = 0.5
     private val registered = WeakHashMap<Activity, Unit>()
     private val hooked = WeakHashMap<RecyclerView, Unit>()
 
@@ -52,14 +56,31 @@ internal object KiwiSettingsTint : FragmentManager.FragmentLifecycleCallbacks() 
         tint(f)
     }
 
+    /** Leaving the settings: once no settings screen is resumed, the activity's own bar colors come back. */
+    override fun onFragmentPaused(fm: FragmentManager, f: Fragment) {
+        if (f !is PreferenceFragmentCompat) return
+        val activity = f.activity ?: return
+        activity.window.decorView.post {
+            if (activity.isFinishing || activity.isDestroyed) return@post
+            val fa = activity as? FragmentActivity ?: return@post
+            if (!settingsResumed(fa.supportFragmentManager)) runCatching { KiwiThemeManager.applyToActivity(activity) }
+        }
+    }
+
+    private fun settingsResumed(fm: FragmentManager): Boolean = fm.fragments.any {
+        (it is PreferenceFragmentCompat && it.isResumed) || (it.isAdded && settingsResumed(it.childFragmentManager))
+    }
+
     private fun palette(activity: Activity): Palette? {
         val private = runCatching { (activity as? org.mozilla.fenix.HomeActivity)?.let { it.browsingModeManager.mode.isPrivate } }
             .getOrNull() == true
         if (private) return null
         val roles = KiwiThemeManager.rolesFor(activity) ?: return null
-        val background = roles["ntpBackground"] ?: roles["background"] ?: return null
-        val text = roles["ntpText"] ?: roles["onSurface"] ?: return null
-        val accent = roles["primary"] ?: roles["fieldBorderFocus"] ?: text
+        val background = ColorUtils.setAlphaComponent(roles["background"] ?: roles["surface"] ?: return null, 255)
+        val text = roles["onBackground"] ?: roles["onSurface"] ?: return null
+        val accent = listOfNotNull(roles["primary"], roles["fieldBorderFocus"], roles["tabLine"], roles["icons"])
+            .firstOrNull { ColorUtils.calculateContrast(ColorUtils.setAlphaComponent(it, 255), background) >= MIN_ACCENT_CONTRAST }
+            ?: text
         val secondary = ColorUtils.compositeColors(ColorUtils.setAlphaComponent(text, (SECONDARY_TEXT_ALPHA * 255).toInt()), background)
         return Palette(background, text, secondary, accent)
     }
@@ -72,6 +93,10 @@ internal object KiwiSettingsTint : FragmentManager.FragmentLifecycleCallbacks() 
         val root = f.view ?: return
         val palette = palette(f.requireActivity()) ?: return
         root.setBackgroundColor(palette.background)
+        val activity = f.requireActivity()
+        KiwiStatusBar.applyNavigationBar(activity, palette.background)
+        androidx.core.view.WindowCompat.getInsetsController(activity.window, activity.window.decorView)
+            .isAppearanceLightNavigationBars = ColorUtils.calculateLuminance(palette.background) > LIGHT_LUMINANCE
         val list: RecyclerView = f.listView ?: return
         list.setBackgroundColor(palette.background)
         if (!hooked.containsKey(list)) {

@@ -139,8 +139,15 @@ animated WebP layers (Android's AnimatedImageDrawable) do not draw; APNG does (K
   row with a tab counter instead of tabs. What desktop layout CSS does to colors, corners, fonts, bar
   height and scale carries over (see README, Layout).
 * **Sidebar and bookmarks bar keys** have no Android surface and are reported as dropped.
-* **Settings** is not a gap: desktop's `about:preferences` ignores the theme and only follows light /
-  dark mode, as KiwiFox's Settings do for imported themes.
+* **Settings** goes further than desktop on purpose. Desktop's `about:preferences` ignores the theme and
+  only follows light / dark mode (checked again on Firefox 162 with nine AMO and built-in themes:
+  [dark](compare-2026-12/desktop-themes-dark.png), [light](compare-2026-12/desktop-themes-light.png)).
+  On a phone the Settings app bar and the Compose screens already took the theme, so a stock page under a
+  themed bar looked broken. Since 2026-12-16 the classic settings screens (`KiwiSettingsTint`) use the
+  same `background` / `onBackground` roles as the Compose screens and menus (an AMO theme's toolbar
+  color), with the accent from `primary`, the focus ring, `tab_line` or `icons` (the first that is
+  readable on the background), and the navigation bar follows the page while Settings is open. Before,
+  they used the new tab colors, which most themes leave at desktop's stock gray.
 * **Hover** does not exist on touch: `popup_highlight` shows on pressed, hovered (mouse) and
   keyboard-focused items, drawn as a ripple over the item rather than desktop's flat row fill.
 

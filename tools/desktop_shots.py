@@ -102,6 +102,7 @@ def prepare_profile(theme, dark):
         "sidebar.revamp": False,
         "extensions.autoDisableScopes": 0,
         "xpinstall.signatures.required": False,
+        "media.volume_scale": "0.0",  # silent: no sound from test browsers
     }
     lines = [f'user_pref("{k}", {json.dumps(v)});' for k, v in prefs.items()]
     if theme.startswith("css:"):
