@@ -101,6 +101,9 @@ object KiwiAdaptive {
             .put("icons", hex(text))
             .put("tab_selected", hex(color))
             .put("tab_text", hex(text))
+            // The tab tray is in the page color too, so the selected tab's outline is the text color,
+            // not Firefox's purple: it shows on every page color.
+            .put("tab_line", hex(text))
         val manifest = JSONObject().put("name", NAME).put("theme", JSONObject().put("colors", colors))
         return ThemeConverter.convert(manifest, NAME).theme.copy(
             id = THEME_ID,

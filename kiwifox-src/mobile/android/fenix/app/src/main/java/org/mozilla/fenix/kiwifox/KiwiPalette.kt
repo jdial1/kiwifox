@@ -146,6 +146,9 @@ internal object KiwiPalette {
     /** Black or white, whichever reads better on [background]. */
     fun best(background: Int): Int = if (contrast(BLACK, background) >= contrast(WHITE, background)) BLACK else WHITE
 
+    /** True when dark content (text, system bar icons) reads better than light on [background]. */
+    fun prefersDarkContent(background: Int): Boolean = best(opaque(background)) == BLACK
+
     fun minContrast(color: Int, backgrounds: List<Int>): Double = backgrounds.minOf { contrast(color, it) }
 
     /** WCAG contrast ratio of two colors (alpha ignored). */

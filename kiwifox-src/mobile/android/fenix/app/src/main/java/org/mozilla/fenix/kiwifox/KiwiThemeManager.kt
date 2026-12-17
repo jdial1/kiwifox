@@ -18,7 +18,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
-import androidx.core.graphics.ColorUtils
 import androidx.core.view.WindowCompat
 import mozilla.components.compose.base.theme.KiwiChromeColors
 import mozilla.components.compose.base.theme.KiwiStyle
@@ -316,8 +315,10 @@ object KiwiThemeManager {
         // The activity's own views (app bar, containers) once; fragments, lists and windows tint themselves.
         activity.findViewById<android.view.View>(android.R.id.content)?.let { runCatching { KiwiViewTint.tint(it) } }
         WindowCompat.getInsetsController(window, window.decorView).apply {
-            isAppearanceLightStatusBars = ColorUtils.calculateLuminance(statusBar ?: surface) > 0.5
-            isAppearanceLightNavigationBars = ColorUtils.calculateLuminance(navigationBar ?: surface) > 0.5
+            // Dark icons where black reads better than white (as the toolbar's own text is chosen), not
+            // only above half luminance: mid colors such as a light purple need dark icons.
+            isAppearanceLightStatusBars = KiwiPalette.prefersDarkContent(statusBar ?: surface)
+            isAppearanceLightNavigationBars = KiwiPalette.prefersDarkContent(navigationBar ?: surface)
         }
     }
 
