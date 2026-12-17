@@ -875,6 +875,86 @@ def patch_tab_outline(text: str) -> str:
     )
 
 
+def patch_tabs_tray_system_bars(text: str) -> str:
+    """The tab tray sets the system bar icons from its own colors (setStatusBarTheme, a luminance rule); KiwiFox's
+    painted bars stay on top of it, so put back the icons KiwiFox chose for them."""
+    return insert_after(
+        text,
+        "                    window?.setNavigationBarTheme(navigationBarColor.toArgb())\n",
+        "                    activity?.let { org.mozilla.fenix.kiwifox.KiwiThemeManager.applySystemBarIcons(it) }\n",
+        "TabManagementFragment system bars",
+    )
+
+
+def patch_menu_fragment_items(text: str) -> str:
+    """Firefox 162+: the menu without the items turned off in Settings > Customize > Menu (KiwiMenu.filter)."""
+    return replace_once(
+        text,
+        "            configuration = buildMenuConfigurationFor(args.accessPoint),\n",
+        "            configuration = org.mozilla.fenix.kiwifox.KiwiMenu.filter(\n"
+        "                requireContext(),\n"
+        "                buildMenuConfigurationFor(args.accessPoint),\n"
+        "            ),\n",
+        "MenuFragment buildMenuItemsRegistry",
+    )
+
+
+def patch_menu_fragment_size(text: str) -> str:
+    """Firefox 162+: the menu body at the size chosen in Settings > Customize > Menu (KiwiMenu.MenuSize)."""
+    call = (
+        "                    Menu(\n"
+        "                        store = menuStore,\n"
+        "                        modifier = Modifier.testTag(MenuTestTag.MAIN_MENU),\n"
+        "                        onHeaderDarkBackgroundChanged = { isHeaderDark = it },\n"
+        "                    )\n"
+    )
+    wrapped = "                    org.mozilla.fenix.kiwifox.KiwiMenu.MenuSize {\n" + "".join(
+        "    " + line + "\n" for line in call.rstrip("\n").split("\n")
+    ) + "                    }\n"
+    return replace_once(text, call, wrapped, "MenuFragment Menu size")
+
+
+def patch_customization_menu_xml(text: str) -> str:
+    """A "Menu" entry under Toolbar themes in Settings > Customize, wired up by KiwiMenu.bindPreference."""
+    anchor = 'android:key="@string/pref_key_kiwifox_themes"'
+    if text.count(anchor) != 1:
+        raise AnchorMissing(f"customization_preferences.xml: expected 1 occurrence of {anchor!r}, found {text.count(anchor)}")
+    end = text.index("/>\n", text.index(anchor)) + len("/>\n")
+    entry = (
+        "        <!-- KiwiFox: the main menu's items and size (KiwiMenu) -->\n"
+        "        <androidx.preference.Preference\n"
+        '            android:key="kiwifox_menu"\n'
+        '            android:title="Menu"\n'
+        '            android:summary="Choose the items in the main menu and how compact it is"\n'
+        '            app:iconSpaceReserved="false" />\n\n'
+    )
+    return text[:end] + "\n" + entry + text[end:].lstrip("\n")
+
+
+def patch_nav_graph_menu(text: str) -> str:
+    return insert_before(
+        text,
+        '    <fragment\n        android:id="@+id/kiwiThemesFragment"\n',
+        "    <fragment\n"
+        '        android:id="@+id/kiwiMenuFragment"\n'
+        '        android:name="org.mozilla.fenix.kiwifox.KiwiMenuFragment"\n'
+        '        android:label="Menu" />\n',
+        "nav_graph.xml menu",
+    )
+
+
+def apply_menu_patches(root: Path) -> None:
+    """Settings > Customize > Menu: items to hide and a compact size. Firefox 162+ (the menu built from
+    BrowserMenuConfiguration sections); needs patch_customization_xml and patch_nav_graph to have run."""
+    if (root / f"{FENIX}/java/org/mozilla/fenix/components/menu/compose/MainMenu.kt").exists():
+        return  # Firefox 159-161: a different menu, not customizable here.
+    menu_fragment = f"{FENIX}/java/org/mozilla/fenix/components/menu/MenuFragment.kt"
+    patch(root, menu_fragment, patch_menu_fragment_items)
+    patch(root, menu_fragment, patch_menu_fragment_size)
+    patch(root, f"{FENIX}/res/xml/customization_preferences.xml", patch_customization_menu_xml)
+    patch(root, f"{FENIX}/res/navigation/nav_graph.xml", patch_nav_graph_menu)
+
+
 def apply_parity_patches(root: Path) -> None:
     """Desktop surfaces beyond the toolbar: new tab page, menus and dropdown, header images, icons, focus field.
     Separate so an applied tree can take just these (`apply_kiwifox.py --parity-only <tree>`)."""
@@ -889,6 +969,7 @@ def apply_parity_patches(root: Path) -> None:
     patch(root, f"{AC_TOOLBAR}/ui/InlineAutocompleteTextField.kt", patch_inline_autocomplete_focus_text)
     patch(root, f"{AC_TOOLBAR}/ui/FullDisplayToolbar.kt", patch_display_field_over_header)
     patch(root, f"{FENIX}/java/org/mozilla/fenix/tabstray/ui/TabManagementFragment.kt", patch_tabs_tray_scope)
+    patch(root, f"{FENIX}/java/org/mozilla/fenix/tabstray/ui/TabManagementFragment.kt", patch_tabs_tray_system_bars)
     patch(root, f"{FENIX}/java/org/mozilla/fenix/tabstray/ui/tabitems/SharedTabItemUi.kt", patch_tab_outline)
     patch(root, f"{FENIX}/res/values/strings.xml", patch_amo_image_strings)
 
@@ -1109,6 +1190,7 @@ def main() -> None:
         apply_parity_patches(root)
         apply_update_patches(root)
         apply_import_patches(root)
+        apply_menu_patches(root)
     except AnchorMissing as e:
         sys.exit(f"APPLY FAILED: {e}")
 

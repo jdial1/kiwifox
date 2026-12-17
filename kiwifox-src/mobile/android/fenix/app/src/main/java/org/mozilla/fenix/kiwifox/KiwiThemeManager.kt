@@ -323,6 +323,29 @@ object KiwiThemeManager {
     }
 
     /**
+     * Only the system bar icon colors, as [applyToActivity] chooses them: for screens that set the icons
+     * from their own colors (the tab tray) while KiwiFox's painted bars stay on top. Private mode keeps
+     * Firefox's own bars, so it is left alone.
+     */
+    fun applySystemBarIcons(activity: Activity) {
+        val theme = current ?: return
+        val private = runCatching { (activity as? org.mozilla.fenix.HomeActivity)?.let { it.browsingModeManager.mode.isPrivate } }
+            .getOrNull() == true
+        if (private) return
+        val dark = (activity.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+            Configuration.UI_MODE_NIGHT_YES
+        val roles = if (dark) theme.dark else theme.light
+        val surface = roles["surface"] ?: activity.getColorFromAttr(materialR.attr.colorSurface)
+        val header = (if (dark) KiwiStyles.current.dark else KiwiStyles.current.light).header
+        val statusBar = header?.statusBar?.toArgb() ?: roles["frame"] ?: surface
+        val navigationBar = roles["ntpBackground"] ?: roles["background"] ?: surface
+        WindowCompat.getInsetsController(activity.window, activity.window.decorView).apply {
+            isAppearanceLightStatusBars = KiwiPalette.prefersDarkContent(statusBar)
+            isAppearanceLightNavigationBars = KiwiPalette.prefersDarkContent(navigationBar)
+        }
+    }
+
+    /**
      * Re-asserts the system bar icon colors after Fenix's ThemeManager (called on every homepage
      * show) set them from its own colors; the painted bars themselves are overlay views it can't reach.
      */
