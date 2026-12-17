@@ -35,6 +35,7 @@ $FENIX/java/org/mozilla/fenix/components/menu/compose/MainMenu.kt
 $FENIX/java/org/mozilla/fenix/components/menu/MenuFragment.kt
 $FENIX/java/org/mozilla/fenix/search/awesomebar/AwesomeBarComposable.kt
 $FENIX/java/org/mozilla/fenix/tabstray/ui/TabManagementFragment.kt
+$FENIX/java/org/mozilla/fenix/tabstray/ui/tabitems/SharedTabItemUi.kt
 "
 for f in $FILES; do
   # A file can be absent at a Firefox version (MainMenu.kt from 162 on).

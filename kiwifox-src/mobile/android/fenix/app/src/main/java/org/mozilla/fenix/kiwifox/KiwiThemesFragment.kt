@@ -276,7 +276,7 @@ private fun KiwiThemesScreen(
         items(themes, key = { it.id }) { theme ->
             ThemeRow(
                 name = theme.name,
-                subtitle = (if (theme.builtIn) stringResource(R.string.kiwifox_theme_bundled) else theme.source) +
+                subtitle = (if (theme.id == KiwiAdaptive.THEME_ID) theme.source else if (theme.builtIn) stringResource(R.string.kiwifox_theme_bundled) else theme.source) +
                     (if (theme.style.isEmpty) "" else " · " + stringResource(R.string.kiwifox_theme_styled)),
                 swatch = theme,
                 onClick = { onSelect(theme) },

@@ -85,15 +85,24 @@ object KiwiThemeManager {
 
     fun reload(context: Context) {
         val app = context.applicationContext
-        val all = loadBundled(app) + loadImported(app)
+        val all = loadBundled(app) + KiwiAdaptive.themeFor(null) + loadImported(app)
         val selectedId = prefs(app).getString(KEY_SELECTED, null)
         themes = all
-        current = all.firstOrNull { it.id == selectedId }
+        current = if (selectedId == KiwiAdaptive.THEME_ID) KiwiAdaptive.currentTheme() else all.firstOrNull { it.id == selectedId }
         refreshStyle(app)
     }
 
     fun select(context: Context, theme: KiwiTheme?) {
         prefs(context).edit().putString(KEY_SELECTED, theme?.id).apply()
+        current = if (theme?.id == KiwiAdaptive.THEME_ID) KiwiAdaptive.currentTheme() else theme
+        refreshStyle(context.applicationContext)
+    }
+
+    /** The id of the selected theme as saved, or null for Firefox's own colors. */
+    fun selectedId(context: Context): String? = prefs(context).getString(KEY_SELECTED, null)
+
+    /** Shows the adaptive theme's colors for the page now on screen (KiwiAdaptive), without saving anything. */
+    fun showAdaptive(context: Context, theme: KiwiTheme) {
         current = theme
         refreshStyle(context.applicationContext)
     }
@@ -257,7 +266,10 @@ object KiwiThemeManager {
         ensureLoaded(activity)
         runCatching { upgradeOutdated(activity, activity.components.core.client) }
         KiwiSettingsTint.register(activity)
-        if (activity is org.mozilla.fenix.HomeActivity) runCatching { KiwiUpdater.attach(activity) }
+        if (activity is org.mozilla.fenix.HomeActivity) {
+            runCatching { KiwiUpdater.attach(activity) }
+            runCatching { KiwiAdaptive.attach(activity) }
+        }
         val dark = (activity.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
             Configuration.UI_MODE_NIGHT_YES
         val roles = current?.let { if (dark) it.dark else it.light }

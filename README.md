@@ -22,7 +22,11 @@ adb install -r kiwifox-FIREFOX_159_0_1_RELEASE.apk
 ```
 
 Bundled themes: `theme/kiwi.json`, `theme/cascade.json` (Rosé Pine),
-`theme/materialfox.json` (light only), `theme/alpenglow.json`.
+`theme/materialfox.json` (light only), `theme/alpenglow.json`,
+`theme/catppuccin.json` (Latte light, Mocha dark, Mauve accent; made by `tools/catppuccin_theme.py`).
+"Adaptive (website color)" in the theme list paints the toolbar and status bar in each website's
+`theme-color` (else the page background at the top), like the desktop add-on Adaptive Tab Bar Color:
+`KiwiAdaptive.kt` and the built-in extension in `assets/extensions/kiwifox-adaptive/`.
 `themes-desktop/*.zip` are the same themes as desktop static themes.
 
 ## Screenshots

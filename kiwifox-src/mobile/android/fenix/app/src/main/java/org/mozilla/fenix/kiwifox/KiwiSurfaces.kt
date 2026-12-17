@@ -15,6 +15,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RippleConfiguration
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
@@ -26,7 +27,9 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.toArgb
 import mozilla.components.compose.base.theme.KiwiHeader
@@ -52,6 +55,7 @@ object KiwiSurfaces {
     }
 
     @Composable
+    @ReadOnlyComposable
     private fun roles(): Map<String, Int>? {
         val dark = LocalKiwiDark.current ?: return null
         val theme = KiwiThemeManager.current ?: return null
@@ -172,6 +176,15 @@ object KiwiSurfaces {
         )
         MaterialTheme(colorScheme = scheme, content = content)
     }
+
+    /**
+     * The outline of the selected tab in the tab tray: the tray's accent (TabsScope's primary: `tab_line`,
+     * else the theme's primary, readable on the strip) in place of Firefox's purple gradient.
+     */
+    @Composable
+    @ReadOnlyComposable
+    fun tabOutline(default: Brush): Brush =
+        if (roles() != null) SolidColor(MaterialTheme.colorScheme.primary) else default
 
     /** The menu / dropdown background, or [default]. */
     @Composable

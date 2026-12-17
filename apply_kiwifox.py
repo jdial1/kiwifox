@@ -865,6 +865,16 @@ def patch_tabs_tray_scope(text: str) -> str:
     )
 
 
+def patch_tab_outline(text: str) -> str:
+    """The selected tab's outline in the theme's accent, not Firefox's purple gradient."""
+    return replace_once(
+        text,
+        "brush = FirefoxTheme.gradients.tabOutline.brush)",
+        f"brush = {KIWI_SURFACES}.tabOutline(FirefoxTheme.gradients.tabOutline.brush))",
+        "SharedTabItemUi tabItemBorderFocused",
+    )
+
+
 def apply_parity_patches(root: Path) -> None:
     """Desktop surfaces beyond the toolbar: new tab page, menus and dropdown, header images, icons, focus field.
     Separate so an applied tree can take just these (`apply_kiwifox.py --parity-only <tree>`)."""
@@ -879,6 +889,7 @@ def apply_parity_patches(root: Path) -> None:
     patch(root, f"{AC_TOOLBAR}/ui/InlineAutocompleteTextField.kt", patch_inline_autocomplete_focus_text)
     patch(root, f"{AC_TOOLBAR}/ui/FullDisplayToolbar.kt", patch_display_field_over_header)
     patch(root, f"{FENIX}/java/org/mozilla/fenix/tabstray/ui/TabManagementFragment.kt", patch_tabs_tray_scope)
+    patch(root, f"{FENIX}/java/org/mozilla/fenix/tabstray/ui/tabitems/SharedTabItemUi.kt", patch_tab_outline)
     patch(root, f"{FENIX}/res/values/strings.xml", patch_amo_image_strings)
 
 
