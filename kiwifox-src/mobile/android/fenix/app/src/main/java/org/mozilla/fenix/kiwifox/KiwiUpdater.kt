@@ -33,7 +33,8 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * Keeps KiwiFox up to date from its GitHub repository. Each published build is a GitHub release tagged
+ * Keeps KiwiFox up to date from its public GitHub release repository (the source repository is private, and
+ * a private repository answers 404 to a request that is not signed in). Each published build is a GitHub release tagged
  * `build-<number>` (tools/release.sh) carrying one APK per ABI; every APK knows its own number from
  * `assets/kiwifox/build.json` (written by build.sh). When the repository's latest release is newer, the
  * user is offered to download it (DownloadManager, with its own progress notification) and Android's
@@ -45,7 +46,7 @@ import java.net.URL
  * the main menu and a "KiwiFox update" entry at the top of Settings, all starting the same download.
  */
 internal object KiwiUpdater {
-    const val REPOSITORY = "jdial1/kiwifox"
+    const val REPOSITORY = "jdial1/kiwifox-releases"
     private const val LATEST_URL = "https://api.github.com/repos/$REPOSITORY/releases/latest"
     private const val CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000L
     private const val TIMEOUT_MS = 15_000
