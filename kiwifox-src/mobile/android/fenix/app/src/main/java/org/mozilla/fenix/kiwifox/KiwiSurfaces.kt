@@ -122,13 +122,13 @@ object KiwiSurfaces {
             onBackground = text,
             onSurface = text,
             onSurfaceVariant = Color(KiwiPalette.secondaryText(text.toArgb(), background.toArgb())),
-            primary = Color(readableAccent(MaterialTheme.colorScheme.primary, background, card)),
+            primary = Color(readableAccent(MaterialTheme.colorScheme.primary, listOf(background, card))),
         )
         MaterialTheme(colorScheme = scheme, content = content)
     }
 
     /** [accent] if it stands out from [backgrounds] (3:1), else moved toward black or white until it does. */
-    private fun readableAccent(accent: Color, vararg backgrounds: Color): Int =
+    private fun readableAccent(accent: Color, backgrounds: List<Color>): Int =
         KiwiPalette.readable(accent.toArgb(), backgrounds.map { it.toArgb() }, KiwiPalette.UI_CONTRAST)
 
     /**
@@ -167,8 +167,8 @@ object KiwiSurfaces {
             onBackground = stripText,
             onSurface = stripText,
             onSurfaceVariant = Color(KiwiPalette.secondaryText(stripText.toArgb(), strip.toArgb())),
-            secondary = Color(readableAccent(line ?: stripText, strip)),
-            primary = Color(readableAccent(line ?: base.primary, strip)),
+            secondary = Color(readableAccent(line ?: stripText, listOf(strip))),
+            primary = Color(readableAccent(line ?: base.primary, listOf(strip))),
         )
         MaterialTheme(colorScheme = scheme, content = content)
     }
@@ -209,7 +209,7 @@ object KiwiSurfaces {
             onSurfaceVariant = Color(KiwiPalette.secondaryText(text.toArgb(), popup.toArgb())),
             outline = border ?: base.outline,
             outlineVariant = border ?: base.outlineVariant,
-            primary = Color(readableAccent(base.primary, popup, highlight)),
+            primary = Color(readableAccent(base.primary, listOf(popup, highlight))),
         )
         val ripple = RippleConfiguration(
             color = highlight,
