@@ -8,8 +8,18 @@ name: Build KiwiFox
 # (base64 of ~/.android/debug.keystore on the build PC). Without it the APK couldn't install as an update,
 # so the workflow fails instead of publishing one.
 # Scheduled runs build the branch in the repository variable KIWIFOX_BRANCH (default: the default branch).
+#
+# On push: every push to the KiwiFox branch that changes more than documentation is built and published too,
+# so a pushed change reaches installed apps as an update. A push build stays on the Firefox version of the
+# newest KiwiFox release (moving to a new Firefox is the weekly run's job, or a manual run with a tag).
+# Pushes that arrive while a build is running wait; only the newest waiting one is built.
 
 on:
+  push:
+    branches: [feature/style-pass] # keep in step with the KIWIFOX_BRANCH repository variable
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
   schedule:
     - cron: "23 7 * * 1" # Mondays 07:23 UTC
   workflow_dispatch:
@@ -46,8 +56,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           INPUT_TAG: ${{ github.event.inputs.tag }}
           FORCE: ${{ github.event.inputs.force }}
+          EVENT: ${{ github.event_name }}
         run: |
           TAG="$INPUT_TAG"
+          if [ "$EVENT" = "push" ]; then
+            # Same Firefox as the newest KiwiFox release (its title ends in "(Firefox <version>)"); always build.
+            CURRENT=$(gh release view --json name -q .name 2>/dev/null | sed -nE 's/.*\(Firefox ([0-9.]+)\)$/\1/p' || true)
+            if [ -n "$CURRENT" ]; then TAG="FIREFOX_$(echo "$CURRENT" | tr . _)_RELEASE"; fi
+            FORCE=true
+          fi
           if [ -z "$TAG" ]; then
             # Highest FIREFOX_<major>_<minor>[_<patch>]_RELEASE by version number (sort -V puts 158_0_1 before 158_0).
             TAG=$(git ls-remote --tags https://github.com/mozilla-firefox/firefox \
@@ -81,7 +98,33 @@ jobs:
 
       - name: Free disk space
         if: steps.tag.outputs.skip != 'true'
-        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache \
+            /usr/share/swift /usr/local/share/boost /usr/local/share/powershell /usr/local/share/chromium \
+            /usr/local/lib/node_modules /opt/microsoft /opt/google /opt/az
+          sudo docker system prune -af >/dev/null 2>&1 || true
+          df -h /
+
+      # The runner has 7.9 GB of RAM and one 72 GB disk (/mnt is on it too). Firefox's Gradle settings
+      # (-Xmx7g, MaxMetaspaceSize=6g, parallel workers) lost the runner twice on Firefox 162 ("starves it for
+      # CPU/Memory"); 12 GB of swap then filled the disk. So: a smaller heap, 2 workers, more swap, and
+      # a memory/disk log so a next failure shows the cause. R8 (minifyReleaseWithR8) runs in the Gradle heap and
+      # ran out of memory with -Xmx4g, so the heap is 6 GB and swap 8 GB more. ~/.gradle/gradle.properties overrides the tree's.
+      - name: Limit build memory
+        if: steps.tag.outputs.skip != 'true'
+        run: |
+          sudo fallocate -l 8G /mnt/kiwifox.swap
+          sudo chmod 600 /mnt/kiwifox.swap
+          sudo mkswap /mnt/kiwifox.swap
+          sudo swapon /mnt/kiwifox.swap
+          mkdir -p ~/.gradle
+          printf '%s\n' \
+            'org.gradle.jvmargs=-Xmx6g -Xms1g -XX:MaxMetaspaceSize=1536m -XX:+UseParallelGC -XX:ReservedCodeCacheSize=512m' \
+            'org.gradle.workers.max=2' \
+            'kotlin.daemon.jvmargs=-Xmx2g' >> ~/.gradle/gradle.properties
+          free -m; df -h /
+          nohup sh -c 'while true; do echo "$(date -u +%H:%M:%S) $(free -m | awk "/Mem:/{print \"mem used \" \$3 \" avail \" \$7} /Swap:/{print \"swap used \" \$3}" | tr "\n" " ") disk free $(df -h --output=avail / | tail -1)" >> "$RUNNER_TEMP/memory.log"; sleep 30; done' >/dev/null 2>&1 &
 
       - name: Fetch Firefox source
         if: steps.tag.outputs.skip != 'true'
@@ -111,7 +154,7 @@ jobs:
         run: |
           ./mach --no-interactive bootstrap --application-choice "GeckoView/Firefox for Android Artifact Mode"
           ./mach build
-          ./mach gradle fenix:assembleRelease
+          ./mach gradle --max-workers=2 fenix:assembleRelease
 
       - name: Publish the release
         if: steps.tag.outputs.skip != 'true'
@@ -133,6 +176,12 @@ jobs:
           } > out/notes.md
           gh release create "build-$N" out/kiwifox-*.apk --target "$(git rev-parse HEAD)" \
             --title "KiwiFox build $N (Firefox ${{ steps.tag.outputs.version }})" --notes-file out/notes.md --latest
+
+      - name: Memory during the build
+        if: always() && steps.tag.outputs.skip != 'true'
+        run: |
+          tail -n 60 "$RUNNER_TEMP/memory.log" || true
+          df -h /
 
       - name: Report a failed build
         if: failure() && steps.tag.outputs.skip != 'true'
