@@ -396,6 +396,19 @@ def patch_home_activity(text: str) -> str:
     )
 
 
+def patch_home_activity_windows(text: str) -> str:
+    """Dialogs, bottom sheets, menus and popups get their window manager from the activity: hand out
+    KiwiWindows' wrapper so KiwiViewTint sees (and themes) each window as it is added."""
+    return replace_once(
+        text,
+        "            return inflater\n        }\n        return super.getSystemService(name)\n    }\n",
+        "            return inflater\n        }\n"
+        "        if (WINDOW_SERVICE == name) return org.mozilla.fenix.kiwifox.KiwiWindows.wrap(super.getSystemService(name))\n"
+        "        return super.getSystemService(name)\n    }\n",
+        "HomeActivity getSystemService",
+    )
+
+
 def patch_home_button_settings(text: str) -> str:
     """Kiwi Browser shows a Home button at the start of the toolbar; KiwiFox does too, switchable."""
     return insert_after(
@@ -1073,6 +1086,7 @@ def main() -> None:
         patch(root, f"{FENIX}/res/values/strings.xml", patch_strings)
         patch(root, f"{FENIX}/res/values/preference_keys.xml", patch_preference_keys)
         patch(root, f"{FENIX}/java/org/mozilla/fenix/HomeActivity.kt", patch_home_activity)
+        patch(root, f"{FENIX}/java/org/mozilla/fenix/HomeActivity.kt", patch_home_activity_windows)
         patch(root, f"{FENIX}/java/org/mozilla/fenix/components/toolbar/BrowserToolbarMiddleware.kt", patch_toolbar_middleware)
         patch(root, f"{FENIX}/res/xml/customization_preferences.xml", patch_customization_toolbar_xml)
         patch(root, f"{FENIX}/res/xml/preferences.xml", patch_settings_groups)

@@ -28,6 +28,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.toArgb
 import mozilla.components.compose.base.theme.KiwiHeader
 import mozilla.components.compose.base.theme.KiwiStyles
 import mozilla.components.compose.base.theme.LocalKiwiDark
@@ -41,7 +42,6 @@ import mozilla.components.compose.base.theme.drawKiwiWallpaper
  * (KiwiFox's own themes) the content keeps the surrounding colors.
  */
 object KiwiSurfaces {
-    private const val SECONDARY_TEXT_ALPHA = 0.72f
     private const val HIGHLIGHT_RIPPLE_ALPHA = 0.6f
     private const val UNSELECTED_TAB_TINT = 0.08f
 
@@ -55,7 +55,7 @@ object KiwiSurfaces {
     private fun roles(): Map<String, Int>? {
         val dark = LocalKiwiDark.current ?: return null
         val theme = KiwiThemeManager.current ?: return null
-        return if (dark) theme.dark else theme.light
+        return KiwiPalette.complete(if (dark) theme.dark else theme.light)
     }
 
     /** The status bar color KiwiThemeManager.applyToActivity uses: desktop `frame`, or [default]. */
@@ -121,10 +121,15 @@ object KiwiSurfaces {
             surfaceContainerHighest = card,
             onBackground = text,
             onSurface = text,
-            onSurfaceVariant = text.copy(alpha = SECONDARY_TEXT_ALPHA).compositeOver(background),
+            onSurfaceVariant = Color(KiwiPalette.secondaryText(text.toArgb(), background.toArgb())),
+            primary = Color(readableAccent(MaterialTheme.colorScheme.primary, background, card)),
         )
         MaterialTheme(colorScheme = scheme, content = content)
     }
+
+    /** [accent] if it stands out from [backgrounds] (3:1), else moved toward black or white until it does. */
+    private fun readableAccent(accent: Color, vararg backgrounds: Color): Int =
+        KiwiPalette.readable(accent.toArgb(), backgrounds.map { it.toArgb() }, KiwiPalette.UI_CONTRAST)
 
     /**
      * The tab tray in desktop's tab strip colors: the strip (`frame`) as the background, unselected tabs
@@ -161,9 +166,9 @@ object KiwiSurfaces {
             onSecondaryContainer = selectedText,
             onBackground = stripText,
             onSurface = stripText,
-            onSurfaceVariant = stripText.copy(alpha = SECONDARY_TEXT_ALPHA).compositeOver(strip),
-            secondary = line ?: stripText,
-            primary = line ?: base.primary,
+            onSurfaceVariant = Color(KiwiPalette.secondaryText(stripText.toArgb(), strip.toArgb())),
+            secondary = Color(readableAccent(line ?: stripText, strip)),
+            primary = Color(readableAccent(line ?: base.primary, strip)),
         )
         MaterialTheme(colorScheme = scheme, content = content)
     }
@@ -201,9 +206,10 @@ object KiwiSurfaces {
             surfaceContainerHighest = highlight,
             onBackground = text,
             onSurface = text,
-            onSurfaceVariant = text.copy(alpha = SECONDARY_TEXT_ALPHA).compositeOver(popup),
+            onSurfaceVariant = Color(KiwiPalette.secondaryText(text.toArgb(), popup.toArgb())),
             outline = border ?: base.outline,
             outlineVariant = border ?: base.outlineVariant,
+            primary = Color(readableAccent(base.primary, popup, highlight)),
         )
         val ripple = RippleConfiguration(
             color = highlight,

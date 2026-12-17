@@ -148,6 +148,16 @@ animated WebP layers (Android's AnimatedImageDrawable) do not draw; APNG does (K
   color), with the accent from `primary`, the focus ring, `tab_line` or `icons` (the first that is
   readable on the background), and the navigation bar follows the page while Settings is open. Before,
   they used the new tab colors, which most themes leave at desktop's stock gray.
+* **The rest of the app** (dialogs, bottom sheets, menus, popups, pickers, every settings and list screen)
+  has no desktop counterpart and takes the theme too, since 2026-12-16. `KiwiPalette` completes the theme
+  into every Material role (containers, outlines, buttons, snackbars) from its background, text and
+  accent, and checks contrast: text at least 4.5:1 on the surfaces it sits on, accents and outlines 3:1;
+  a theme color that fails is moved toward black or white until it passes. Compose screens get the
+  completed scheme through FirefoxTheme; View screens, dialogs and popups get it from `KiwiViewTint`,
+  which maps each stock theme-attribute color (`colorSurface`, `colorOnSurface`, `colorPrimary`, `layer2`,
+  ...) to the same role in the palette (`KiwiWindows` sees every new window). KiwiFox's own messages are
+  a themed bar instead of a system Toast; Firefox's remaining system Toasts are drawn by Android and
+  can't be themed.
 * **Hover** does not exist on touch: `popup_highlight` shows on pressed, hovered (mouse) and
   keyboard-focused items, drawn as a ripple over the item rather than desktop's flat row fill.
 

@@ -54,7 +54,8 @@ data class KiwiTheme(
     /** Returns [scheme] with this theme's roles for the requested mode replaced. */
     fun apply(scheme: ColorScheme, darkMode: Boolean): ColorScheme {
         var result = scheme
-        for ((role, argb) in if (darkMode) dark else light) {
+        // Every role, completed and contrast-checked from the theme's own (KiwiPalette): no stock role is left.
+        for ((role, argb) in KiwiPalette.complete(if (darkMode) dark else light)) {
             result = result.withRole(role, Color(argb))
         }
         return result

@@ -19,7 +19,6 @@ import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
-import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -330,7 +329,7 @@ internal object KiwiUpdater {
         )
     }
 
-    private fun toast(context: Context, text: String) = Toast.makeText(context, text, Toast.LENGTH_LONG).show()
+    private fun toast(context: Context, text: String) = KiwiToast.show(context, text)
 
     /** The activity behind a Compose / view context. */
     fun Context.findActivity(): Activity? {

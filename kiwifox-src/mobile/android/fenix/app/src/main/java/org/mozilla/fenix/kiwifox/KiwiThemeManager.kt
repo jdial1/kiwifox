@@ -7,6 +7,8 @@ package org.mozilla.fenix.kiwifox
 import android.app.Activity
 import android.content.Context
 import android.content.res.Configuration
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.Drawable
 import android.graphics.Typeface
 import androidx.appcompat.widget.Toolbar
 import androidx.compose.runtime.getValue
@@ -143,6 +145,7 @@ object KiwiThemeManager {
 
     @Volatile
     private var upgradeStarted = false
+    private val stockWindowBackgrounds = java.util.WeakHashMap<Activity, Drawable?>()
 
     /**
      * Converts imported themes made by an older [ThemeConverter.VERSION] again from their source link, so
@@ -289,6 +292,17 @@ object KiwiThemeManager {
         // else the theme background.
         val navigationBar = if (private || roles == null) null else roles["ntpBackground"] ?: roles["background"] ?: surface
         KiwiStatusBar.applyNavigationBar(activity, navigationBar, if (private) null else header?.takeIf { it.wallpaper && it.hasPicture })
+        // The window behind every screen (seen while screens change and behind short pages and sheets) in the
+        // theme's page color; Firefox's own window background again without a theme and in private mode.
+        val page = if (private || roles == null) null else KiwiPalette.complete(roles)["background"]
+        if (page != null) {
+            if (!stockWindowBackgrounds.containsKey(activity)) stockWindowBackgrounds[activity] = window.decorView.background
+            window.setBackgroundDrawable(ColorDrawable(KiwiPalette.opaque(page)))
+        } else if (stockWindowBackgrounds.containsKey(activity)) {
+            window.setBackgroundDrawable(stockWindowBackgrounds.remove(activity))
+        }
+        // The activity's own views (app bar, containers) once; fragments, lists and windows tint themselves.
+        activity.findViewById<android.view.View>(android.R.id.content)?.let { runCatching { KiwiViewTint.tint(it) } }
         WindowCompat.getInsetsController(window, window.decorView).apply {
             isAppearanceLightStatusBars = ColorUtils.calculateLuminance(statusBar ?: surface) > 0.5
             isAppearanceLightNavigationBars = ColorUtils.calculateLuminance(navigationBar ?: surface) > 0.5
