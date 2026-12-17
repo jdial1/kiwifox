@@ -127,18 +127,27 @@ class ThemeImporter(private val client: Client) {
         // A repository that ships a static theme manifest is a desktop theme: use that directly.
         files.firstOrNull { it.endsWith("manifest.json") && it.count { c -> c == '/' } <= 1 }?.let { manifestPath ->
             val manifest = runCatching { JSONObject(fetchText(raw(manifestPath))) }.getOrNull()
-            if (manifest != null && manifest.has("theme")) return fromManifest(manifest, repo)
+            if (manifest != null && manifest.has("theme")) {
+                // Header images are referenced relative to the manifest; fetch just those.
+                val dir = manifestPath.substringBeforeLast('/', "")
+                val images = HashMap<String, ByteArray>()
+                for (path in referencedImages(manifest)) {
+                    val full = if (dir.isEmpty()) path else "$dir/$path"
+                    if (full in files) runCatching { fetchBytes(raw(full)) }.getOrNull()?.let { images[path] = it }
+                }
+                return fromManifest(manifest, repo, images)
+            }
         }
 
-        val cssFiles = files.filter { it.endsWith(".css") }.sortedBy { if (it.endsWith("userChrome.css")) 0 else 1 }.take(MAX_CSS_FILES)
+        val cssFiles = files.filter { it.endsWith(".css") }
         if (cssFiles.isEmpty()) throw ThemeImportException("$owner/$repo contains no .css files or theme manifest")
-        val css = StringBuilder()
-        for (p in cssFiles) {
-            css.append("\n/* $p */\n").append(fetchText(raw(p)))
-            if (css.length > MAX_CSS_BYTES) break
-        }
-        val imported = fromCss(css.toString(), repo)
-        return Imported(imported.theme, listOf("read ${cssFiles.size} css file(s) from $owner/$repo") + imported.notes)
+        val (css, source) = repoCss(cssFiles) { p -> fetchText(raw(p)) }
+        // user.js carries the prefs that change layout on desktop (density, devPixelsPerPx).
+        val userJsPath = files.filter { it.endsWith("user.js") }.minByOrNull { it.count { c -> c == '/' } }
+        val userJs = userJsPath?.let { runCatching { fetchText(raw(it)) }.getOrNull() }
+        val imported = fromCss(css, repo, userJs)
+        val read = "read $source" + (if (userJs != null) " and $userJsPath" else "") + " from $owner/$repo"
+        return Imported(imported.theme, listOf(read) + imported.notes)
     }
 
     // ---- formats -------------------------------------------------------------------------------
@@ -155,18 +164,36 @@ class ThemeImporter(private val client: Client) {
     }
 
     private fun fromZip(bytes: ByteArray, name: String): Imported {
+        // A zipped `chrome` folder (how many r/FirefoxCSS themes are released) is read like a repository.
+        val cssFiles = LinkedHashMap<String, String>()
+        val others = LinkedHashMap<String, ByteArray>()
+        var manifestText: String? = null
+        var userJs: String? = null
+        var total = 0
         ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
             while (true) {
                 val entry = zip.nextEntry ?: break
-                if (entry.name == "manifest.json" || entry.name.endsWith("/manifest.json")) {
-                    return fromManifestText(zip.readBytes().toString(Charsets.UTF_8), name)
+                if (entry.isDirectory) continue
+                val data = zip.readBytes()
+                total += data.size
+                if (total > MAX_DOWNLOAD_BYTES) throw ThemeImportException("archive larger than ${MAX_DOWNLOAD_BYTES / (1024 * 1024)} MB unpacked; not a theme")
+                when {
+                    entry.name == "manifest.json" || entry.name.endsWith("/manifest.json") ->
+                        if (manifestText == null) manifestText = data.toString(Charsets.UTF_8)
+                    entry.name.endsWith(".css") -> cssFiles[entry.name] = data.toString(Charsets.UTF_8)
+                    entry.name.endsWith("user.js") && userJs == null -> userJs = data.toString(Charsets.UTF_8)
+                    else -> others[entry.name] = data
                 }
             }
         }
-        throw ThemeImportException("archive has no manifest.json; this is not a Firefox theme package")
+        // A static theme package: the manifest plus its header images.
+        manifestText?.let { return fromManifestText(it, name, others) }
+        if (cssFiles.isNotEmpty()) return fromCss(repoCss(cssFiles.keys) { cssFiles[it] }.first, name, userJs)
+        throw ThemeImportException("archive has no manifest.json or .css files; this is not a Firefox theme package")
     }
 
-    private fun fromManifestText(text: String, name: String): Imported {
+
+    private fun fromManifestText(text: String, name: String, files: Map<String, ByteArray> = emptyMap()): Imported {
         val json = runCatching { JSONObject(text) }.getOrElse { throw ThemeImportException("not valid JSON") }
         // A KiwiFox theme file exported by this app or by the desktop pipeline.
         if (!json.has("theme") && json.has("light") && json.has("dark")) {
@@ -174,18 +201,34 @@ class ThemeImporter(private val client: Client) {
             if (theme.light.isEmpty()) throw ThemeImportException("KiwiFox theme file has no light colors")
             return Imported(theme, emptyList())
         }
-        return fromManifest(json, name)
+        return fromManifest(json, name, files)
     }
 
-    private fun fromManifest(manifest: JSONObject, name: String): Imported {
-        val converted = ThemeConverter.convert(manifest, name)
+    private fun fromManifest(manifest: JSONObject, name: String, files: Map<String, ByteArray> = emptyMap()): Imported {
+        val converted = ThemeConverter.convert(manifest, name, files)
         return Imported(converted.theme, converted.notes)
     }
 
-    private fun fromCss(css: String, name: String): Imported {
+    /** Image paths a static theme manifest references (`theme_frame`, `additional_backgrounds`). */
+    private fun referencedImages(manifest: JSONObject): List<String> {
+        val out = ArrayList<String>()
+        for (block in listOf(manifest.optJSONObject("theme"), manifest.optJSONObject("dark_theme"))) {
+            val images = block?.optJSONObject("images") ?: continue
+            images.optString("theme_frame").takeIf { it.isNotBlank() }?.let(out::add)
+            val extra = images.optJSONArray("additional_backgrounds") ?: continue
+            for (i in 0 until extra.length()) (extra.opt(i) as? String)?.let(out::add)
+        }
+        return out.map { it.removePrefix("./").removePrefix("/") }.distinct()
+    }
+
+    private fun fromCss(css: String, name: String, userJs: String? = null): Imported {
         val (manifest, notes) = CssThemeExtractor.toManifest(css, name)
         val converted = ThemeConverter.convert(manifest, name)
-        return Imported(converted.theme, notes + converted.notes)
+        // Colors come from the manifest; radius, font, sizes and scale from the CSS rules and user.js.
+        val layout = CssStyleExtractor.extract(css, userJs)
+        val style = converted.theme.style.overlay(layout.style)
+        val layoutNotes = if (layout.style.isEmpty) listOf("no layout settings that apply on Android") else layout.notes
+        return Imported(converted.theme.copy(style = style), notes + converted.notes + layoutNotes)
     }
 
     // ---- network -------------------------------------------------------------------------------
@@ -227,6 +270,26 @@ class ThemeImporter(private val client: Client) {
         url.substringBefore('?').trimEnd('/').substringAfterLast('/').substringBeforeLast('.').ifBlank { "imported theme" }
 
     companion object {
+        /**
+         * The CSS of a userChrome.css theme as desktop loads it: its userChrome.css with imports inlined
+         * ([CssBundler]). Without a userChrome.css, every file is read (userChrome.css-less snippets).
+         * Returns the CSS and a description of what was read.
+         */
+        internal fun repoCss(paths: Collection<String>, read: (String) -> String?): Pair<String, String> {
+            val cache = HashMap<String, String?>()
+            val cached = { p: String -> if (p in paths) cache.getOrPut(p) { runCatching { read(p) }.getOrNull() } else null }
+            CssBundler.findEntry(paths)?.let { entry ->
+                val css = CssBundler.bundle(entry, cached)
+                if (css.isNotBlank()) return css to "$entry and the ${cache.size - 1} file(s) it imports"
+            }
+            val css = StringBuilder()
+            for (p in paths.sorted().take(MAX_CSS_FILES)) {
+                css.append("\n/* $p */\n").append(cached(p) ?: "")
+                if (css.length > MAX_CSS_BYTES) break
+            }
+            return css.toString() to "${minOf(paths.size, MAX_CSS_FILES)} css file(s)"
+        }
+
         private const val MAX_REDIRECT_DEPTH = 3
         private const val MAX_CSS_FILES = 40
         private const val MAX_CSS_BYTES = 2 * 1024 * 1024

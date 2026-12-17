@@ -11,7 +11,19 @@
     "surfaceContainerHighest": "#FAF4ED",
     "onBackground": "#575279",
     "onSurface": "#575279",
-    "onSurfaceVariant": "#575279"
+    "onSurfaceVariant": "#575279",
+    "ntpBackground": "#F7F6FB",
+    "ntpText": "#15141A",
+    "ntpCard": "#FFFFFF",
+    "popup": "#FFFFFF",
+    "popupText": "#15141A",
+    "popupHighlight": "#EFEFEF",
+    "popupHighlightText": "#15141A",
+    "fieldBorderFocus": "#764EDD",
+    "frame": "#FAF4ED",
+    "tabSelected": "#FAF4ED",
+    "tabText": "#575279",
+    "tabBackgroundText": "#000000"
   },
   "dark": {
     "background": "#191724",
@@ -24,6 +36,22 @@
     "surfaceContainerHighest": "#191724",
     "onBackground": "#E0DEF4",
     "onSurface": "#E0DEF4",
-    "onSurfaceVariant": "#E0DEF4"
-  }
+    "onSurfaceVariant": "#E0DEF4",
+    "ntpBackground": "#131215",
+    "ntpText": "#FBFBFE",
+    "ntpCard": "#252428",
+    "popup": "#171519",
+    "popupText": "#FBFBFE",
+    "popupHighlight": "#272529",
+    "popupHighlightText": "#FBFBFE",
+    "fieldBorderFocus": "#B89CFF",
+    "frame": "#191724",
+    "tabSelected": "#191724",
+    "tabText": "#E0DEF4",
+    "tabBackgroundText": "#FFFFFF"
+  },
+  "style": {
+    "cornerScale": 2
+  },
+  "converter": 4
 }

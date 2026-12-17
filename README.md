@@ -25,6 +25,199 @@ Bundled themes: `theme/kiwi.json`, `theme/cascade.json` (Rosé Pine),
 `theme/materialfox.json` (light only), `theme/alpenglow.json`.
 `themes-desktop/*.zip` are the same themes as desktop static themes.
 
+## Screenshots
+
+Each theme in light (left) and dark (right) mode: the address bar, the edit-mode address bar, a homepage card with chips and a button, and the main-menu sheet. They are rendered by `KiwiThemeScreenshotTest` with the real android-components toolbar and the patched Firefox/Acorn theme (Robolectric native graphics, 360 dp phone frame), not captured from a device. Regenerate with `run-mach.cmd /f/kiwifox/screenshots.sh` and `python tools/contact_sheets.py F:/kiwifox-dl/shots docs/screenshots`.
+
+How these compare with the same themes on desktop Firefox, and which theme keys are still
+not mapped: [docs/desktop-vs-mobile.md](docs/desktop-vs-mobile.md).
+
+### Bundled themes
+
+**Firefox default (no theme)**
+
+![Firefox default (no theme)](docs/screenshots/firefox-default.png)
+
+**Alpenglow**
+
+![Alpenglow](docs/screenshots/bundled-alpenglow.png)
+
+**Cascade**
+
+![Cascade](docs/screenshots/bundled-cascade.png)
+
+**Chrome**: measured from Google Chrome 157
+
+![Chrome](docs/screenshots/bundled-chrome.png)
+
+**Edge**: approximate, see [Browser look-alikes](#browser-look-alikes)
+
+![Edge](docs/screenshots/bundled-edge.png)
+
+**Firefox (desktop)**: measured from desktop Firefox 159's default theme
+
+![Firefox (desktop)](docs/screenshots/bundled-firefox-desktop.png)
+
+**Kiwi**
+
+![Kiwi](docs/screenshots/bundled-kiwi.png)
+
+**Kiwi (Material You green)**
+
+![Kiwi (Material You green)](docs/screenshots/bundled-kiwi-green.png)
+
+**Materialfox**
+
+![Materialfox](docs/screenshots/bundled-materialfox.png)
+
+### Browser look-alikes
+
+Three bundled themes copy other browsers' chrome. Their sources are plain desktop theme manifests in
+[`themes-desktop/manifests/`](themes-desktop/manifests), converted by the app's own converter
+(`gen-bundled.sh`), so they also show what any `manifest.json` theme can carry over.
+
+| Theme | Reference | What was matched |
+|---|---|---|
+| Chrome | Chrome 157 on Windows, light and dark, captured with `tools/browser_shots.py` | tab strip `#D3E3FD` / `#1F2020`, toolbar, pill omnibox `#EDF2FA` / `#282828`, `#0B57D0` / `#A8C7FA` focus ring, icon and text greys, white / `#3C3C3C` new tab page |
+| Firefox (desktop) | desktop Firefox 159's default theme, captured with `tools/desktop_shots.py` | lavender-to-peach window gradient behind a translucent toolbar, pill address bar with a 1 px border, `#764EDD` / `#B89CFF` focus ring, new tab page and menus |
+| Edge | **approximate**: Edge crashed on launch on the capture PC | Stylefox's *Microsoft Edge Light* and the community *Edge Dark* AMO themes, moved to Edge's current Fluent look: grey title bar, white toolbar, 8 dp rounded-rectangle address bar, Fluent blue `#0F6CBD` / `#479EF5` |
+
+Desktop (top) vs. KiwiFox (bottom), light and dark:
+
+![Chrome vs KiwiFox](docs/compare/browser-chrome.png)
+
+![Firefox desktop vs KiwiFox](docs/compare/browser-firefox-desktop.png)
+
+The Chrome dark new tab page has a white search box over dark shortcut tiles. Fenix draws its search
+box and its cards in a single color, so the cards stay dark.
+
+### Popular image themes (addons.mozilla.org)
+
+Listed in the app under *Popular image themes*. Most of desktop's most-used themes are artwork:
+header images, animated APNG / GIF, or a window-wide gradient. KiwiFox draws the theme header as one
+band across the status bar and toolbar (desktop: tab strip and toolbar), behind the theme's
+translucent toolbar and address field, and plays animated images. Each image: desktop Firefox 159
+on top, KiwiFox below, light and dark.
+
+**[Ash](https://addons.mozilla.org/en-US/firefox/addon/nova-ash/)** · 319,372 users · Firefox's Nova gradient, sized to the whole window (`backgrounds_area: window`)
+
+![Ash](docs/compare/image-nova-ash.png)
+
+**[Dark space](https://addons.mozilla.org/en-US/firefox/addon/nicothin-space/)** · 98,209 users · animated GIF starfield
+
+![Dark space](docs/compare/image-dark-space.png)
+
+**[Spirited Away (Animated)](https://addons.mozilla.org/en-US/firefox/addon/spirited-away-animated/)** · 28,373 users · animated APNG across the header
+
+![Spirited Away (Animated)](docs/compare/image-spirited-away.png)
+
+**[Praise the sun (animated)](https://addons.mozilla.org/en-US/firefox/addon/praisethesun/)** · 29,830 users · animated APNG knights at both ends, colored field border, green icons
+
+![Praise the sun (animated)](docs/compare/image-praisethesun.png)
+
+**[Nyan Cat (Animated)](https://addons.mozilla.org/en-US/firefox/addon/nyan-cat-animated/)** · 27,450 users · Nyan Cat and rainbow over a repeating starfield
+
+![Nyan Cat (Animated)](docs/compare/image-nyan-cat.png)
+
+**[Blue Nebula Space Theme](https://addons.mozilla.org/en-US/firefox/addon/blue-nebula-space-theme/)** · 16,351 users · nebula photo repeated across the header
+
+![Blue Nebula Space Theme](docs/compare/image-blue-nebula.png)
+
+### Popular Firefox themes (addons.mozilla.org)
+
+Listed in the app under *Popular Firefox themes* with an Add button. Picked from the 100 most-used
+AMO static themes (2026-11-10) by `tools/amo_survey.py` + `tools/pick_distinct.py`: no images (Android
+drops them), URL text readable without correction, a visible address field, and at least CIE ΔE 25 from
+every other theme here. `AmoCatalogTest` imports each `.xpi` through the app's importer. They have no
+dark palette, so dark mode looks the same (as on desktop). Mozilla's Nova and Profiles families rank
+higher but are image-based or near-stock tints.
+
+**[Activist – Balanced](https://addons.mozilla.org/en-US/firefox/addon/activist-balanced_/)** · 316,320 users
+
+![Activist – Balanced](docs/screenshots/amo-activist-balanced.png)
+
+**[Visionary – Balanced](https://addons.mozilla.org/en-US/firefox/addon/visionary-balanced/)** · 196,904 users
+
+![Visionary – Balanced](docs/screenshots/amo-visionary-balanced.png)
+
+**[Expressionist – Balanced](https://addons.mozilla.org/en-US/firefox/addon/expressionist-balanced/)** · 103,127 users
+
+![Expressionist – Balanced](docs/screenshots/amo-expressionist-balanced.png)
+
+**[Innovator – Balanced](https://addons.mozilla.org/en-US/firefox/addon/innovator-balanced/)** · 86,019 users
+
+![Innovator – Balanced](docs/screenshots/amo-innovator-balanced.png)
+
+**[Playmaker – Balanced](https://addons.mozilla.org/en-US/firefox/addon/playmaker-balanced/)** · 81,906 users
+
+![Playmaker – Balanced](docs/screenshots/amo-playmaker-balanced.png)
+
+**[Dreamer – Bold](https://addons.mozilla.org/en-US/firefox/addon/dreamer-bold/)** · 54,865 users
+
+![Dreamer – Bold](docs/screenshots/amo-dreamer-bold.png)
+
+**[Cheers – Soft](https://addons.mozilla.org/en-US/firefox/addon/cheers-soft/)** · 45,848 users
+
+![Cheers – Soft](docs/screenshots/amo-cheers-soft.png)
+
+**[Visionary – Bold](https://addons.mozilla.org/en-US/firefox/addon/visionary-bold/)** · 37,011 users
+
+![Visionary – Bold](docs/screenshots/amo-visionary-bold.png)
+
+**[Playmaker – Bold](https://addons.mozilla.org/en-US/firefox/addon/playmaker-bold/)** · 27,452 users
+
+![Playmaker – Bold](docs/screenshots/amo-playmaker-bold.png)
+
+**[Cheers – Bold](https://addons.mozilla.org/en-US/firefox/addon/cheers-bold/)** · 21,395 users
+
+![Cheers – Bold](docs/screenshots/amo-cheers-bold.png)
+
+<details>
+<summary><b>r/FirefoxCSS catalogue themes, as the importer converts them</b> (colors + layout)</summary>
+
+**ArcWTF**
+
+![ArcWTF](docs/screenshots/catalog-arcwtf.png)
+
+**Cascade**
+
+![Cascade](docs/screenshots/catalog-cascade.png)
+
+**FF-ULTIMA**
+
+![FF-ULTIMA](docs/screenshots/catalog-ff-ultima.png)
+
+**Firefox GNOME theme**
+
+![Firefox GNOME theme](docs/screenshots/catalog-firefox-gnome-theme.png)
+
+**Firefox-Mod-Blur**
+
+![Firefox-Mod-Blur](docs/screenshots/catalog-firefox-mod-blur.png)
+
+**Firefox-UI-Fix (Lepton)**
+
+![Firefox-UI-Fix (Lepton)](docs/screenshots/catalog-firefox-ui-fix.png)
+
+**MaterialFox**
+
+![MaterialFox](docs/screenshots/catalog-materialfox.png)
+
+**ShyFox**
+
+![ShyFox](docs/screenshots/catalog-shyfox.png)
+
+**SimpleFox**
+
+![SimpleFox](docs/screenshots/catalog-simplefox.png)
+
+**WaveFox**
+
+![WaveFox](docs/screenshots/catalog-wavefox.png)
+
+</details>
+
+
 ## How the runtime theme works
 
 * `KiwiThemeManager` loads bundled (assets) and imported (`filesDir/kiwifox/themes`)
@@ -40,7 +233,78 @@ Bundled themes: `theme/kiwi.json`, `theme/cascade.json` (Rosé Pine),
   are refused with the reason shown in the app.
 * Firefox Color share links are refused: their payload is LZMA-compressed; export
   the theme from Firefox Color and import the file.
+* Besides colors, a theme has a `style` (radius, font, sizes, scale); see
+  [Layout: radius, font, sizes, scale](#layout-radius-font-sizes-scale).
 * `inject_theme.py` is the old one-theme-per-APK injector, kept for reference.
+
+## Layout: radius, font, sizes, scale
+
+Desktop themes change more than colors. Fenix hard-codes those things (the URL
+pill is `CircleShape`, 48 dp, fixed `sp`; `AcornTheme` pins its shapes and a
+static typography), so a theme could not reach them. Now a theme JSON may carry a
+`style` object, every key optional (absent = stock Firefox for Android):
+
+| Key | Range | Applied by |
+|---|---|---|
+| `fieldRadius` | dp, `-1` = pill | address field shape (display and edit toolbar) |
+| `fieldHeight` | 36..48 dp | address field inside the toolbar's fixed 48 dp slot (web content offsets are unchanged) |
+| `fieldBorderWidth` | 0..3 dp | field border; colors are the light/dark `fieldBorder` / `fieldBorderFocus` roles |
+| `cornerScale` | 0..3 | Material shapes (menus, cards, dialogs, buttons that use `MaterialTheme.shapes`) |
+| `fontFamily` | an Android family (`monospace`, `serif`, `sans-serif-condensed`, ...) | all Compose text (Acorn + Material typography, URL text) and XML text via a generated `KiwiFoxFont_*` overlay |
+| `fontFile` | a `.ttf`/`.otf` imported in the app | Compose text only (XML has no runtime font hook) |
+| `textScale` | 0.8..1.4 | activity `fontScale` (XML and Compose) |
+| `uiScale` | 0.8..1.25 | activity `densityDpi`, like desktop `layout.css.devPixelsPerPx`; web content keeps its own zoom |
+
+How it reaches the UI: `KiwiThemeManager` merges the theme's style with the
+user's per-theme overrides and publishes it as `KiwiStyles.current` (snapshot
+state in android-components `compose-base`, file `KiwiStyle.kt`). `apply_kiwifox.py`
+patches `AcornTheme` (shapes, Material typography, `AcornTheme.typography`) and
+the browser toolbar (`FullDisplayToolbar`, `BrowserEditToolbar`, `Origin`,
+`InlineAutocompleteTextField`) to read it, and `HomeActivity.attachBaseContext`
+to apply the scales. Radius, height, border and corner changes are instant;
+text/interface scale and the XML font recreate the activity.
+
+**From desktop themes** (`CssStyleExtractor`, Kotlin only): reads rules on
+`.urlbar-background`/`#urlbar-background`/`#urlbar`/the input container, `.tab-background`,
+panels and chrome root selectors, plus `--urlbar-height`, `--urlbar-border-radius`,
+`--tab-border-radius`, `--toolbarbutton-border-radius`, `--arrowpanel-border-radius`,
+`--border-radius-*`, and from the theme's `user.js` `browser.uidensity` and
+`layout.css.devPixelsPerPx`. Cascade order is respected (`!important`, specificity,
+source order), CSS nesting is walked, `:not(...)` counts as true and state
+selectors (`[focused]`, `:hover`, ...) are skipped. Desktop px map to Android with
+the 32 px desktop bar = 48 dp: heights scale by 1.5, a radius keeps its ratio to
+the bar height (≥ half = pill). Fonts map by name (JetBrains Mono -> `monospace`,
+Georgia -> `serif`, ...); fonts Android lacks fall back as desktop would, and
+the note says to import the `.ttf`. AMO manifests contribute only the border
+colors (`toolbar_field_border`, `_focus`), as on desktop.
+
+**Style editor**: Settings > Customize > Toolbar themes > Style edits the
+selected theme (or Firefox default): round/corner radius, field height, border,
+corner scale, text size, interface scale, font (Android families or an imported
+`.ttf`). Reset returns to the theme's values.
+
+Catalogue results (unit test `catalogue layouts`, 2026-11-10):
+
+| Theme | Style on Android |
+|---|---|
+| ArcWTF | pill field, 42 dp tall (28 px desktop bar) |
+| FF-ULTIMA, Firefox-Mod-Blur | 15 dp field corners, corners ×2.5 |
+| Firefox-UI-Fix | 12 dp field corners |
+| MaterialFox | pill field, corners ×2 |
+| ShyFox | 17 dp field corners, corners ×2.88 |
+| Cascade | corners ×2 (its 8 px radius); field keeps desktop's default radius |
+| GNOME theme | 13 dp field corners (9 px on a 34 px bar), corners ×2.25 |
+| SimpleFox | square corners (×0) |
+| WaveFox | nothing (all layout behind `-moz-pref()` toggles) |
+
+None of the ten sets a chrome font. Still not mapped: tab strip/sidebar layout,
+toolbar button placement, icon recolouring (the toolbar uses one `onSurface`
+for text and icons), Fenix Compose code that hard-codes its own
+`RoundedCornerShape(...)` instead of `MaterialTheme.shapes`, and Material
+shapes in XML screens.
+
+`tools/check_apply_pristine.sh` runs the full `apply_kiwifox.py` on `git HEAD`
+copies of every patched upstream file and checks the result equals the build tree.
 
 ## What can be imported
 
@@ -50,7 +314,27 @@ Bundled themes: `theme/kiwi.json`, `theme/cascade.json` (Rosé Pine),
 | Firefox Color exports | yes | same format; its broken `.xpi` export is fine for us, only `manifest.json` is read |
 | Mozilla bundled themes (Alpenglow) | yes | tested; uses `hsla()` and `theme_experiment` keys |
 | Mozilla Light/Dark | n/a | they define no colors, only `color_scheme`; pick the mode in Firefox settings |
-| r/FirefoxCSS `userChrome.css` themes | **no** | see below |
+| r/FirefoxCSS `userChrome.css` themes (GitHub repo, `.css`, or a zipped `chrome` folder) | partly | colors from literal `:root` values (see below), layout from rules and `user.js` (see Layout) |
+
+## Moving in from Chrome (history, passwords, bookmarks)
+
+Google gives no other browser access to Chrome sync, so nothing here signs in to Google; data comes over
+as files.
+
+| Data | Where | File |
+|---|---|---|
+| History | Settings > Import browsing history (KiwiFox) | Google Takeout's Chrome export (the `.zip`, or `History.json` / `BrowserHistory.json` inside), or the `History` SQLite file from a desktop Chrome / Edge / Brave / Opera / Vivaldi profile folder |
+| Passwords | Settings > Passwords > menu > Import from file (Firefox's own, switched on by `apply_kiwifox.py`) | `.csv` with `url`, `username`, `password` columns, as Chrome exports it |
+| Bookmarks | Bookmarks > menu > Import from file (same) | bookmarks `.html` |
+
+History import (`ChromeHistory.kt` readers, `KiwiHistoryImporter.kt`, `KiwiHistoryImportFragment.kt`):
+files are read as a stream, only dated http(s) page loads are kept (no frames, `chrome://` pages or
+undated rows), and visits are written with their original dates through `kiwiImportVisits`
+(`KiwiHistoryImport.kt`, added to android-components' `browser-storage-sync` because the places
+connection that accepts a date is internal to that module). A visit already stored with the same URL and
+millisecond is skipped, so a file can be imported twice. Visits are local ones: Firefox sync uploads them
+with a Mozilla account. `apply_kiwifox.py --import-only <tree>` adds just this to an applied tree;
+`run-mach.cmd /f/kiwifox/import-test.sh` runs its tests and the release compile.
 
 ## Desktop rules mirrored (Firefox 159 source)
 
@@ -65,15 +349,20 @@ Bundled themes: `theme/kiwi.json`, `theme/cascade.json` (Rosé Pine),
 
 ## Android limits (reported by the importer, never hidden)
 
-* Only `frame`, `toolbar`, `toolbar_field`, `toolbar_field_text`,
-  `toolbar_field_border_focus` have a place on the Android toolbar. The other
-  37 schema keys and all images are listed as `dropped:`.
-* Android has one bar where desktop has frame + toolbar. The bar is drawn as
-  `toolbar` layered over `frame` (design decision, not a desktop rule).
-* The Android toolbar paints URL text and bar icons with one Material role
-  (`onSurface`). The importer fails if the URL text color is below 4.5:1 on
-  the field or 3:1 on the bar.
-* Settings screens and other XML-based views keep Firefox's own colors.
+* Mapped desktop keys: the toolbar and address field (`frame`, `toolbar`,
+  `toolbar_field*`), the new tab page (`ntp_*`), menus and the address bar
+  dropdown (`popup*`), toolbar icons (`icons`, `icons_attention`) and header
+  images; see [docs/desktop-vs-mobile.md](docs/desktop-vs-mobile.md) for where
+  each lands and how close it measures to desktop. Tab, sidebar and bookmarks
+  bar keys have no Android surface and are listed as `dropped:`; so are SVG
+  header images in imported themes (Android cannot decode SVG).
+* Android has one bar where desktop has the tab strip + toolbar. The bar is
+  `toolbar` layered over `frame` (and the header images); the status bar takes
+  the tab strip's color.
+* Icons inside the address field use the URL text color (as on desktop). The
+  importer replaces URL text below 4.5:1 on the field or 3:1 on the bar.
+* Settings screens and other XML-based views keep Firefox's own colors for
+  imported themes, as desktop's Settings page ignores themes.
 
 ## Why userChrome.css themes are rejected
 

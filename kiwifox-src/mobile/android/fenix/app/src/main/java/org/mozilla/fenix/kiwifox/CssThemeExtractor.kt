@@ -28,6 +28,28 @@ object CssThemeExtractor {
             "--toolbar-color", "--lwt-text-color",
         ),
     )
+    private val OPTIONAL_ROLES: Map<String, List<String>> = linkedMapOf(
+        "toolbar_field_border" to listOf("--toolbar-field-border-color", "--lwt-toolbar-field-border-color"),
+        "toolbar_field_border_focus" to listOf("--toolbar-field-focus-border-color", "--focus-outline-color"),
+        "toolbar_field_focus" to listOf("--toolbar-field-focus-background-color"),
+        "toolbar_field_text_focus" to listOf("--toolbar-field-focus-color"),
+        "ntp_background" to listOf("--newtab-background-color", "--lwt-newtab-background-color"),
+        "ntp_text" to listOf("--newtab-text-primary-color", "--lwt-newtab-text-color"),
+        "ntp_card_background" to listOf("--newtab-background-color-secondary"),
+        "popup" to listOf("--arrowpanel-background", "--panel-background"),
+        "popup_text" to listOf("--arrowpanel-color", "--panel-color"),
+        "popup_highlight" to listOf("--urlbarView-highlight-background", "--arrowpanel-dimmed"),
+        "popup_highlight_text" to listOf("--urlbarView-highlight-color"),
+        "popup_border" to listOf("--arrowpanel-border-color", "--panel-border-color"),
+        "icons" to listOf("--toolbarbutton-icon-fill", "--lwt-toolbarbutton-icon-fill"),
+        "icons_attention" to listOf("--toolbarbutton-icon-fill-attention"),
+        // Desktop's tab strip (the area above the toolbar); not a manifest key, resolved in colorsFor.
+        TAB_STRIP to listOf("--toolbox-bgcolor", "--lwt-accent-color"),
+    )
+    private const val TAB_STRIP = "_tab_strip"
+
+    /** Desktop Firefox 159's default tab strip (light, dark), measured at its center. */
+    private val DEFAULT_TAB_STRIP = "#F6EEFA" to "#372A3E"
     private val LITERAL = Regex("^(#[0-9a-fA-F]{3,8}|rgba?\\([^()]*\\)|hsla?\\([^()]*\\)|[a-zA-Z-]+)$")
     private val NOT_A_COLOR = setOf("inherit", "initial", "unset", "revert", "revert-layer", "currentcolor", "none", "auto")
 
@@ -142,6 +164,18 @@ object CssThemeExtractor {
             if (fromDefault) defaulted.add(key)
             out[key] = systemColor(found ?: throw Unresolved("$scheme: no value for $key via $names"), scheme)
         }
+        // Optional: only when the theme itself sets them; otherwise desktop's defaults apply (in the converter).
+        for ((key, names) in OPTIONAL_ROLES) {
+            val name = names.firstOrNull { it in themeVariables } ?: continue
+            val value = tryResolve(name, withDefaults, scheme) ?: continue
+            out[key] = systemColor(value, scheme)
+        }
+        // Desktop's two-tone header: the toolbar over the tab strip. A userChrome.css theme that does not
+        // color the tab strip shows Firefox's default one there (measured: a horizontal gradient whose
+        // center is DEFAULT_TAB_STRIP), so that is the strip on Android too (the status bar).
+        val strip = out.remove(TAB_STRIP)?.takeIf { it.lowercase() != out["frame"]?.lowercase() }
+        out["toolbar"] = out.getValue("frame")
+        out["frame"] = strip ?: if (scheme == "light") DEFAULT_TAB_STRIP.first else DEFAULT_TAB_STRIP.second
         if (defaulted.size == ROLES.size) {
             notes.add("this theme changes layout only: all toolbar colors are Firefox's defaults")
         } else if (defaulted.isNotEmpty()) {
@@ -190,7 +224,7 @@ object CssThemeExtractor {
     }
 
     /** Root-scope custom properties for one color scheme. Later wins; `!important` beats normal. */
-    private fun collect(css: String, scheme: String): Map<String, String> {
+    internal fun collect(css: String, scheme: String): Map<String, String> {
         val found = LinkedHashMap<String, Pair<String, Boolean>>()
         walk(stripComments(css), scheme, true, found)
         return found.mapValues { it.value.first }
@@ -230,7 +264,7 @@ object CssThemeExtractor {
      * theme). Returns null when the query depends on a user pref and the block must be skipped.
      */
     @Suppress("ReturnCount")
-    private fun mediaMatches(prelude: String, scheme: String): Boolean? {
+    internal fun mediaMatches(prelude: String, scheme: String): Boolean? {
         val q = prelude.lowercase()
         if (q.contains("-moz-pref(")) return null
         SCHEME_QUERY.find(q)?.let { if (it.groupValues[1] != scheme) return false }
@@ -243,7 +277,7 @@ object CssThemeExtractor {
     }
 
     /** Splits on [sep] outside parentheses, brackets and strings. */
-    private fun splitTopLevel(text: String, sep: Char): List<String> {
+    internal fun splitTopLevel(text: String, sep: Char): List<String> {
         val out = ArrayList<String>()
         var depth = 0
         var start = 0
@@ -264,11 +298,11 @@ object CssThemeExtractor {
         return out
     }
 
-    private class Rule(val prelude: String, val body: String?)
+    internal class Rule(val prelude: String, val body: String?)
 
     /** Splits a stylesheet (or a block body) into rules, matching braces and skipping strings. */
     @Suppress("NestedBlockDepth", "LoopWithTooManyJumpStatements")
-    private fun splitRules(css: String): List<Rule> {
+    internal fun splitRules(css: String): List<Rule> {
         val rules = ArrayList<Rule>()
         var i = 0
         var start = 0
@@ -320,7 +354,7 @@ object CssThemeExtractor {
     }
 
     /** `name: value` pairs of a declaration block, splitting on `;` outside parentheses and strings. */
-    private fun declarations(body: String): List<Pair<String, String>> {
+    internal fun declarations(body: String): List<Pair<String, String>> {
         val out = ArrayList<Pair<String, String>>()
         var depth = 0
         var i = 0
@@ -346,7 +380,7 @@ object CssThemeExtractor {
         return out
     }
 
-    private fun stripComments(css: String): String {
+    internal fun stripComments(css: String): String {
         val sb = StringBuilder(css.length)
         var i = 0
         while (i < css.length) {
