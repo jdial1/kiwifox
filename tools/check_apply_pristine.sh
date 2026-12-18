@@ -34,6 +34,8 @@ $AC/browser-toolbar/src/main/java/mozilla/components/compose/browser/toolbar/Bro
 $AC/browser-toolbar/src/main/java/mozilla/components/compose/browser/toolbar/ActionContainer.kt
 $FENIX/java/org/mozilla/fenix/home/HomeFragment.kt
 $FENIX/java/org/mozilla/fenix/home/ui/Homepage.kt
+$FENIX/java/org/mozilla/fenix/home/ui/HomepageHeader.kt
+$FENIX/java/org/mozilla/fenix/home/toolbar/BrowserToolbarMiddleware.kt
 $FENIX/java/org/mozilla/fenix/components/menu/compose/MenuDialogBottomSheet.kt
 $FENIX/java/org/mozilla/fenix/components/menu/compose/MainMenu.kt
 $FENIX/java/org/mozilla/fenix/components/menu/MenuFragment.kt

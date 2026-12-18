@@ -19,10 +19,12 @@ import android.view.View
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
+import kotlin.math.max
 import kotlin.math.min
 
 /**
- * Plays an animated WebP from assets/kiwifox/loops, scaled to fit the view without stretching and centered.
+ * Plays an animated WebP from assets/kiwifox/loops, centered and never stretched: [zoom] 0 fits the whole loop
+ * in the view, 1 fills the view (cropping the sides), and values between grow it step by step.
  * The space above and below (or beside) the loop takes [top] and [bottom], the loop's own edge colors
  * (tools/make_loop_wallpapers.py prints them), and a short blend hides the seam.
  * Android's [AnimatedImageDrawable] (API 28+) decodes frames as it plays; older Android shows the first frame.
@@ -36,7 +38,14 @@ private class LoopView(
 ) : View(context) {
     private val loop: Drawable? = load(context, asset)
     private val paint = Paint()
-    private var shaderFor = -1
+    private var shaderFor = Float.NaN
+    var zoom = 0f
+        set(value) {
+            if (field != value) {
+                field = value
+                invalidate()
+            }
+        }
     private var topBlend: LinearGradient? = null
     private var bottomBlend: LinearGradient? = null
 
@@ -62,7 +71,9 @@ private class LoopView(
         val h = height.toFloat()
         if (w <= 0f || h <= 0f || d.intrinsicWidth <= 0 || d.intrinsicHeight <= 0) return
         // Fit: the whole loop shows, at its own aspect ratio.
-        val scale = min(w / d.intrinsicWidth, h / d.intrinsicHeight)
+        val fit = min(w / d.intrinsicWidth, h / d.intrinsicHeight)
+        val fill = max(w / d.intrinsicWidth, h / d.intrinsicHeight)
+        val scale = fit + (fill - fit) * zoom
         val lw = d.intrinsicWidth * scale
         val lh = d.intrinsicHeight * scale
         val left = (w - lw) / 2f
@@ -84,8 +95,8 @@ private class LoopView(
         if (y0 > 1f) {
             // Blend the loop's top and bottom rows into the fill colors.
             val blend = lh * BLEND
-            if (shaderFor != height) {
-                shaderFor = height
+            if (shaderFor != y0) {
+                shaderFor = y0
                 topBlend = LinearGradient(0f, y0, 0f, y0 + blend, top, top and 0x00FFFFFF, Shader.TileMode.CLAMP)
                 bottomBlend = LinearGradient(0f, y1 - blend, 0f, y1, bottom and 0x00FFFFFF, bottom, Shader.TileMode.CLAMP)
             }
@@ -115,9 +126,10 @@ private class LoopView(
 
 /** A looping wallpaper from assets/kiwifox/loops/<asset>.webp; [top] and [bottom] are ARGB edge colors. */
 @Composable
-internal fun LoopWallpaper(asset: String, top: Int, bottom: Int, animate: Boolean, modifier: Modifier) {
+internal fun LoopWallpaper(asset: String, top: Int, bottom: Int, animate: Boolean, zoom: Float, modifier: Modifier) {
     AndroidView(
         factory = { LoopView(it, asset, top, bottom, animate) },
+        update = { it.zoom = zoom },
         modifier = modifier,
     )
 }

@@ -42,6 +42,13 @@ internal fun LiveWallpaperCanvas(wallpaper: KiwiLiveWallpaper, modifier: Modifie
             .getOrDefault(1f) > 0f
     }
     key(wallpaper) {
-        LoopWallpaper(wallpaper.loop, wallpaper.loopTop.toInt(), wallpaper.loopBottom.toInt(), animate, modifier)
+        LoopWallpaper(
+            wallpaper.loop,
+            wallpaper.loopTop.toInt(),
+            wallpaper.loopBottom.toInt(),
+            animate,
+            KiwiWallpaper.zoom,
+            modifier,
+        )
     }
 }

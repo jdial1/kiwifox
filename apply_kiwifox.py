@@ -711,6 +711,37 @@ def patch_home_fragment_background(text: str) -> str:
     )
 
 
+def patch_homepage_header(text: str) -> str:
+    """Homepage options (Homepage wallpaper screen): hide the logo and wordmark; move the private button."""
+    text = replace_once(
+        text,
+        "                PrivateBrowsingButton(\n                    color = privateBrowsingButtonColor,\n",
+        "                if (!org.mozilla.fenix.kiwifox.KiwiWallpaper.privateButtonInToolbar(LocalContext.current)) PrivateBrowsingButton(\n"
+        "                    color = privateBrowsingButtonColor,\n",
+        "HomepageHeader private button",
+    )
+    return replace_once(
+        text,
+        "        if (!browsingMode.isPrivate) {\n            WordmarkAndLogo(",
+        "        if (!browsingMode.isPrivate && !org.mozilla.fenix.kiwifox.KiwiWallpaper.logoHidden(LocalContext.current)) {\n"
+        "            WordmarkAndLogo(",
+        "HomepageHeader wordmark",
+    )
+
+
+def patch_home_toolbar_private(text: str) -> str:
+    """The private browsing button in the homepage's top bar when the user moves it there."""
+    return replace_once(
+        text,
+        "                HomeToolbarActionConfig(HomeToolbarAction.PrivateMode) {\n"
+        "                    settings.isHomepageMiddleSearchEnabled\n",
+        "                HomeToolbarActionConfig(HomeToolbarAction.PrivateMode) {\n"
+        "                    settings.isHomepageMiddleSearchEnabled ||\n"
+        "                        org.mozilla.fenix.kiwifox.KiwiWallpaper.privateButtonInToolbar(uiContext)\n",
+        "home BrowserToolbarMiddleware private mode action",
+    )
+
+
 def patch_homepage_scope(text: str) -> str:
     """The homepage content in the new tab page colors: keep the original under a new name, wrap it."""
     return wrap_function(
@@ -1098,6 +1129,8 @@ def apply_parity_patches(root: Path) -> None:
     patch(root, f"{FENIX}/java/org/mozilla/fenix/theme/FirefoxTheme.kt", patch_firefox_theme_mode)
     patch(root, f"{FENIX}/java/org/mozilla/fenix/home/HomeFragment.kt", patch_home_fragment_background)
     patch(root, f"{FENIX}/java/org/mozilla/fenix/home/ui/Homepage.kt", patch_homepage_scope)
+    patch(root, f"{FENIX}/java/org/mozilla/fenix/home/ui/HomepageHeader.kt", patch_homepage_header)
+    patch(root, f"{FENIX}/java/org/mozilla/fenix/home/toolbar/BrowserToolbarMiddleware.kt", patch_home_toolbar_private)
     patch(root, f"{FENIX}/java/org/mozilla/fenix/components/menu/compose/MenuDialogBottomSheet.kt", patch_menu_sheet_scope)
     patch(root, f"{FENIX}/java/org/mozilla/fenix/search/awesomebar/AwesomeBarComposable.kt", patch_awesomebar_scope)
     patch(root, f"{AC_TOOLBAR}/BrowserToolbar.kt", patch_browser_toolbar_header)

@@ -36,6 +36,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -83,6 +84,9 @@ object KiwiWallpaper {
     private const val KEY_MODE = "mode"
     private const val KEY_DIM = "dim"
     private const val KEY_LIVE = "live"
+    private const val KEY_ZOOM = "zoom"
+    private const val KEY_HIDE_LOGO = "hide_logo"
+    private const val KEY_PRIVATE_IN_TOOLBAR = "private_in_toolbar"
     private const val PHOTO_FILE = "kiwifox/wallpaper.webp"
     private const val DEFAULT_DIM = 0.35f
     private const val MAX_DIM = 0.8f
@@ -114,6 +118,21 @@ object KiwiWallpaper {
     var dim by mutableFloatStateOf(DEFAULT_DIM)
         private set
 
+    /** The live wallpaper's size: 0 fits the whole loop on the screen, 1 fills the screen (crops the sides). */
+    var zoom by mutableFloatStateOf(0f)
+        private set
+
+    /** Hide the Firefox logo and wordmark in the middle of the homepage (HomepageHeader patch). */
+    var hideLogo by mutableStateOf(false)
+        private set
+
+    /**
+     * Show the private browsing button in the top bar (home BrowserToolbarMiddleware patch) in place of the
+     * homepage's own button (HomepageHeader patch).
+     */
+    var privateInToolbar by mutableStateOf(false)
+        private set
+
     /** The photo, decoded once at screen size. */
     var photo by mutableStateOf<ImageBitmap?>(null)
         private set
@@ -126,6 +145,9 @@ object KiwiWallpaper {
         val p = prefs(context)
         mode = p.getString(KEY_MODE, null)?.let { runCatching { Mode.valueOf(it) }.getOrNull() } ?: Mode.THEME
         dim = p.getFloat(KEY_DIM, DEFAULT_DIM)
+        zoom = p.getFloat(KEY_ZOOM, 0f)
+        hideLogo = p.getBoolean(KEY_HIDE_LOGO, false)
+        privateInToolbar = p.getBoolean(KEY_PRIVATE_IN_TOOLBAR, false)
         live = p.getString(KEY_LIVE, null)?.let { runCatching { KiwiLiveWallpaper.valueOf(it) }.getOrNull() }
             ?: KiwiLiveWallpaper.NIGHT_KITCHEN
         if (mode == Mode.PHOTO) photo = readPhoto(context)
@@ -146,6 +168,35 @@ object KiwiWallpaper {
     fun setDim(context: Context, value: Float) {
         dim = value.coerceIn(0f, MAX_DIM)
         prefs(context).edit().putFloat(KEY_DIM, dim).apply()
+    }
+
+    fun setZoom(context: Context, value: Float) {
+        zoom = value.coerceIn(0f, 1f)
+        prefs(context).edit().putFloat(KEY_ZOOM, zoom).apply()
+    }
+
+    fun setHideLogo(context: Context, value: Boolean) {
+        hideLogo = value
+        prefs(context).edit().putBoolean(KEY_HIDE_LOGO, value).apply()
+    }
+
+    fun setPrivateInToolbar(context: Context, value: Boolean) {
+        privateInToolbar = value
+        prefs(context).edit().putBoolean(KEY_PRIVATE_IN_TOOLBAR, value).apply()
+    }
+
+    /** Whether the homepage hides the Firefox logo and wordmark. */
+    @JvmStatic
+    fun logoHidden(context: Context): Boolean {
+        ensureLoaded(context)
+        return hideLogo
+    }
+
+    /** Whether the homepage hides its private browsing button, because the top bar shows it. */
+    @JvmStatic
+    fun privateButtonInToolbar(context: Context): Boolean {
+        ensureLoaded(context)
+        return privateInToolbar
     }
 
     /** Copies the picked picture into KiwiFox's files at screen size; returns false when it cannot be read. */
@@ -255,6 +306,18 @@ object KiwiWallpaper {
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                 )
             }
+
+            Heading("Homepage")
+            SwitchRow(
+                "Hide the Firefox logo",
+                "Leaves more of the wallpaper in view",
+                hideLogo,
+            ) { setHideLogo(context, it) }
+            SwitchRow(
+                "Private browsing button in the top bar",
+                "Moves the mask button from the homepage to the address bar",
+                privateInToolbar,
+            ) { setPrivateInToolbar(context, it) }
 
             Heading("Live wallpaper")
             LivePicker(context)
@@ -375,6 +438,34 @@ object KiwiWallpaper {
                 valueRange = 0f..MAX_DIM,
                 modifier = Modifier.padding(horizontal = 16.dp),
             )
+            Text(
+                "Size: ${(zoom * 100).toInt()}%. 0% shows the whole animation; 100% fills the screen and crops the sides.",
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
+            )
+            Slider(
+                value = zoom,
+                onValueChange = { setZoom(context, it) },
+                valueRange = 0f..1f,
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
+        }
+    }
+
+    @Composable
+    private fun SwitchRow(title: String, summary: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { onChange(!checked) }
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.bodyLarge)
+                Text(summary, style = MaterialTheme.typography.bodySmall)
+            }
+            Switch(checked = checked, onCheckedChange = null)
         }
     }
 
