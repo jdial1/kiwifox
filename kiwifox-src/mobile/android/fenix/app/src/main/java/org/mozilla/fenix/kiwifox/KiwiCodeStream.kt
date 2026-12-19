@@ -254,6 +254,8 @@ internal fun CodeStreamWallpaper(animate: Boolean, modifier: Modifier) {
             var last = withFrameMillis { it }
             var budget = 0.0
             var pauseUntil = 0L
+            // Each line gets its own speed: 2x to 3x the base speed.
+            var lineSpeed = CHARS_PER_MS * (MIN_SPEEDUP + Random.nextDouble() * (MAX_SPEEDUP - MIN_SPEEDUP))
             var blinkAt = last
             while (true) {
                 val now = withFrameMillis { it }
@@ -267,7 +269,7 @@ internal fun CodeStreamWallpaper(animate: Boolean, modifier: Modifier) {
                 val line = current
                 // Indentation appears at once; the rest is typed at a jittery pace.
                 if (typed == 0) typed = line.length - line.trimStart().length
-                budget += dt * CHARS_PER_MS * (0.6 + Random.nextDouble() * 0.8)
+                budget += dt * lineSpeed * (0.6 + Random.nextDouble() * 0.8)
                 val step = budget.toInt()
                 if (step > 0) {
                     budget -= step
@@ -279,7 +281,8 @@ internal fun CodeStreamWallpaper(animate: Boolean, modifier: Modifier) {
                     current = feed.next()
                     typed = 0
                     budget = 0.0
-                    pauseUntil = now + if (line.isBlank()) BLANK_PAUSE_MS else LINE_PAUSE_MS
+                    pauseUntil = now + (if (line.isBlank()) BLANK_PAUSE_MS else LINE_PAUSE_MS) / 2
+                    lineSpeed = CHARS_PER_MS * (MIN_SPEEDUP + Random.nextDouble() * (MAX_SPEEDUP - MIN_SPEEDUP))
                 }
             }
         }
@@ -300,6 +303,8 @@ internal fun CodeStreamWallpaper(animate: Boolean, modifier: Modifier) {
 }
 
 private const val CHARS_PER_MS = 0.25
+private const val MIN_SPEEDUP = 2.0
+private const val MAX_SPEEDUP = 3.0
 private const val LINE_PAUSE_MS = 25L
 private const val BLANK_PAUSE_MS = 150L
 private const val COLUMNS = 60
