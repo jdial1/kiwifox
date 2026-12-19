@@ -1,0 +1,13 @@
+// Sleep sort: O(max(n)) seconds. Every number waits as long as it is big, then speaks up.
+// Works great for small positive numbers and very patient users.
+fun sleepSort(numbers: List<Int>): List<Int> {
+    val sorted = java.util.concurrent.CopyOnWriteArrayList<Int>()
+    val threads = numbers.map { n ->
+        Thread {
+            Thread.sleep(n * 1000L)
+            sorted.add(n)
+        }.apply { start() }
+    }
+    threads.forEach { it.join() }
+    return sorted // see you in a few minutes
+}

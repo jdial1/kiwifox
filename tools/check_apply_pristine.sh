@@ -35,6 +35,9 @@ $AC/browser-toolbar/src/main/java/mozilla/components/compose/browser/toolbar/Act
 $FENIX/java/org/mozilla/fenix/home/HomeFragment.kt
 $FENIX/java/org/mozilla/fenix/home/ui/Homepage.kt
 $FENIX/java/org/mozilla/fenix/home/ui/HomepageHeader.kt
+$FENIX/java/org/mozilla/fenix/home/ui/WordmarkAndLogo.kt
+$FENIX/res/values/static_strings.xml
+mobile/android/fenix/app/src/release/res/values/static_strings.xml
 $FENIX/java/org/mozilla/fenix/home/toolbar/BrowserToolbarMiddleware.kt
 $FENIX/java/org/mozilla/fenix/components/menu/compose/MenuDialogBottomSheet.kt
 $FENIX/java/org/mozilla/fenix/components/menu/compose/MainMenu.kt

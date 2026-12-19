@@ -18,6 +18,7 @@ object ThemeCatalog {
      * @property repoUrl The link the importer resolves (a GitHub repository or an AMO page); also the row's key.
      * @property stars GitHub stars, for userChrome.css themes.
      * @property users Average daily users on addons.mozilla.org, for AMO themes.
+     * @property downloads Downloads on open-vsx.org, for VS Code themes.
      */
     class Entry(
         val name: String,
@@ -26,6 +27,7 @@ object ThemeCatalog {
         val description: String,
         val stars: Int = 0,
         val users: Int = 0,
+        val downloads: Int = 0,
     )
 
     /**
@@ -61,6 +63,34 @@ object ThemeCatalog {
         Entry("Visionary – Bold", "Firefox", "https://addons.mozilla.org/en-US/firefox/addon/visionary-bold/", "Forest green, white text", users = 37011),
         Entry("Playmaker – Bold", "Firefox", "https://addons.mozilla.org/en-US/firefox/addon/playmaker-bold/", "Maroon, white text", users = 27452),
         Entry("Cheers – Bold", "Firefox", "https://addons.mozilla.org/en-US/firefox/addon/cheers-bold/", "Charcoal with gold text", users = 21395),
+    )
+
+    /**
+     * Popular VS Code color themes, by Open VSX downloads on 2026-12-19, plus a few distinctive ones
+     * (Rose Pine, Kanagawa, Everforest, Shades of Purple). Each link downloads the extension's `.vsix` from
+     * Open VSX; the fragment picks its light and dark theme ([VsCodeTheme.Selection]).
+     */
+    val VS_CODE_ENTRIES: List<Entry> = listOf(
+        Entry("Tokyo Night", "enkia", "https://open-vsx.org/extension/enkia/tokyo-night#light=Tokyo%20Night%20Light&dark=Tokyo%20Night", "Moody dark blue; Tokyo Night Light in light mode", downloads = 185062),
+        Entry("Gruvbox", "jdinhlife", "https://open-vsx.org/extension/jdinhlife/gruvbox#light=Gruvbox%20Light%20Medium&dark=Gruvbox%20Dark%20Medium", "Warm retro browns and yellows, light and dark", downloads = 283806),
+        Entry("Gruvbox Material", "sainnhe", "https://open-vsx.org/extension/sainnhe/gruvbox-material", "Softer Gruvbox with muted contrast, light and dark", downloads = 55356),
+        Entry("Nord", "arcticicestudio", "https://open-vsx.org/extension/arcticicestudio/nord-visual-studio-code", "Clean north-bluish palette, low clutter", downloads = 77583),
+        Entry("Night Owl", "sdras", "https://open-vsx.org/extension/sdras/night-owl#light=Night%20Owl%20Light&dark=Night%20Owl", "Dark blue slate; Night Owl Light in light mode", downloads = 92261),
+        Entry("Dracula", "dracula-theme", "https://open-vsx.org/extension/dracula-theme/theme-dracula", "Iconic purple and pink dark theme", downloads = 488722),
+        Entry("One Dark Pro", "zhuangtongfa", "https://open-vsx.org/extension/zhuangtongfa/material-theme", "Atom's balanced dark gray with punchy colors", downloads = 1159366),
+        Entry("Monokai", "VS Code", "https://open-vsx.org/extension/vscode/theme-monokai", "The classic saturated dark theme", downloads = 333098),
+        Entry("Monokai Pro", "monokai", "https://open-vsx.org/extension/monokai/theme-monokai-pro-vscode#light=Monokai%20Pro%20Light&dark=Monokai%20Pro", "Monokai refined; Monokai Pro Light in light mode (paid license in VS Code)", downloads = 380474),
+        Entry("Ayu", "teabyii", "https://open-vsx.org/extension/teabyii/ayu#light=Ayu%20Light&dark=Ayu%20Dark", "Bright accents on near-black; Ayu Light in light mode", downloads = 287776),
+        Entry("Ayu Mirage", "teabyii", "https://open-vsx.org/extension/teabyii/ayu#light=Ayu%20Light&dark=Ayu%20Mirage", "Ayu's softer blue-gray dark", downloads = 287776),
+        Entry("GitHub", "GitHub", "https://open-vsx.org/extension/GitHub/github-vscode-theme#light=GitHub%20Light%20Default&dark=GitHub%20Dark%20Default", "GitHub's own light and dark", downloads = 533034),
+        Entry("GitHub Colorblind", "GitHub", "https://open-vsx.org/extension/GitHub/github-vscode-theme#light=GitHub%20Light%20Colorblind%20(Beta)&dark=GitHub%20Dark%20Colorblind%20(Beta)", "GitHub colors tuned for color blindness", downloads = 533034),
+        Entry("Solarized", "VS Code", "https://open-vsx.org/extension/vscode/theme-solarized-dark#light=ext:vscode.theme-solarized-light", "The long-running light and dark contrast pair", downloads = 328475),
+        Entry("SynthWave '84", "RobbOwen", "https://open-vsx.org/extension/RobbOwen/synthwave-vscode", "Neon retro purple and pink", downloads = 65105),
+        Entry("Cobalt2", "wesbos", "https://open-vsx.org/extension/wesbos/theme-cobalt2", "Deep navy with bright yellow accents", downloads = 47567),
+        Entry("Rosé Pine", "mvllow", "https://open-vsx.org/extension/mvllow/rose-pine#light=Ros%C3%A9%20Pine%20Dawn&dark=Ros%C3%A9%20Pine", "Soho vibes: muted pine and rose; Dawn in light mode", downloads = 113838),
+        Entry("Kanagawa", "metaphore", "https://open-vsx.org/extension/metaphore/kanagawa-vscode-color-theme#light=Kanagawa%20Lotus&dark=Kanagawa%20Wave", "Inspired by Hokusai's Great Wave; Lotus in light mode", downloads = 20398),
+        Entry("Everforest", "sainnhe", "https://open-vsx.org/extension/sainnhe/everforest", "Calm forest greens, light and dark", downloads = 22436),
+        Entry("Shades of Purple", "ahmadawais", "https://open-vsx.org/extension/ahmadawais/shades-of-purple", "Bold purple with bright yellow and pink", downloads = 75644),
     )
 
     val ENTRIES: List<Entry> = listOf(

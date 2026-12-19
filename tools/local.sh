@@ -5,6 +5,7 @@
 #                                 as in CI; KIWI_VARIANT=Release for the release variant)
 #   bash tools/local.sh build     apply, stamp and build the release APKs (signed with ~/.android/debug.keystore,
 #                                 the key CI signs with, so they install as updates)
+#   bash tools/local.sh shots-vscode  render the VS Code catalogue themes (tools/vscode-shots.sh)
 #   bash tools/local.sh dev       quick phone build: apply, build the arm64 APK without R8 shrinking and release
 #                                 lint, and install it on the adb phone (several times faster than build; not for
 #                                 releases)
@@ -70,6 +71,10 @@ case "${1:-}" in
     export KIWI_TESTS=${2:-org.mozilla.fenix.kiwifox.*}
     mach_script mach-test.sh TEST test
     grep -E "tests completed|FAILED$" local-test.log | head -20 || true
+    ;;
+  shots-vscode)
+    apply_tree
+    mach_script vscode-shots.sh SHOT shots-vscode
     ;;
   dev)
     start=$SECONDS

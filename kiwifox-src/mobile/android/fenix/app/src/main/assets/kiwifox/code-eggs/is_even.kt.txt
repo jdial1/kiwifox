@@ -1,0 +1,18 @@
+// Scales to any number, as long as the number is below 13.
+fun isEven(n: Int): Boolean {
+    if (n == 0) return true
+    else if (n == 1) return false
+    else if (n == 2) return true
+    else if (n == 3) return false
+    else if (n == 4) return true
+    else if (n == 5) return false
+    else if (n == 6) return true
+    else if (n == 7) return false
+    else if (n == 8) return true
+    else if (n == 9) return false
+    else if (n == 10) return true
+    else if (n == 11) return false
+    else if (n == 12) return true
+    // TODO: hire an intern for 13 and up
+    else throw NotImplementedError("number too even")
+}

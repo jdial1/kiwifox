@@ -200,6 +200,17 @@ def copy_sources(root: Path) -> None:
         if images.is_dir():
             shutil.copytree(images, assets / images.name, dirs_exist_ok=True)
             print(f"asset   kiwifox/themes/{images.name}/ ({len(list(images.iterdir()))} files)")
+    # The code stream live wallpaper (KiwiCodeStream) types KiwiFox's own source.
+    code = root / FENIX / "assets/kiwifox/code"
+    code.mkdir(parents=True, exist_ok=True)
+    kiwi_src = src / "mobile/android/fenix/app/src/main/java/org/mozilla/fenix/kiwifox"
+    for name in CODE_STREAM_FILES:
+        shutil.copyfile(kiwi_src / name, code / (name + ".txt"))
+    print(f"asset   kiwifox/code/ ({len(CODE_STREAM_FILES)} files)")
+
+
+# KiwiFox sources the code stream live wallpaper types out.
+CODE_STREAM_FILES = ["VsCodeTheme.kt", "ThemeConverter.kt", "KiwiTheme.kt", "CssThemeExtractor.kt", "KiwiCodeStream.kt"]
 
 
 def patch_firefox_theme(text: str) -> str:
@@ -314,7 +325,7 @@ def patch_strings(text: str) -> str:
         '    <string name="kiwifox_import_file">Import file</string>\n'
         '    <string name="kiwifox_import_action">Import</string>\n'
         '    <string name="kiwifox_cancel">Cancel</string>\n'
-        '    <string name="kiwifox_import_hint">Links: addons.mozilla.org themes, GitHub repos, or direct .xpi/.zip/.css/.json. Files: theme .xpi/.zip, manifest.json, userChrome.css.</string>\n'
+        '    <string name="kiwifox_import_hint">Links: addons.mozilla.org themes, GitHub repos, open-vsx.org or VS Code Marketplace themes, or direct .xpi/.zip/.css/.json/.vsix. Files: theme .xpi/.zip, manifest.json, userChrome.css, VS Code .vsix or color theme .json.</string>\n'
         "    <!-- KiwiFox: section headers of the theme list -->\n"
         '    <string name="kiwifox_section_installed">Installed</string>\n'
         '    <string name="kiwifox_section_catalog">r/FirefoxCSS themes</string>\n'
@@ -593,7 +604,10 @@ def patch_amo_catalog_strings(text: str) -> str:
         '    <string name="kiwifox_catalog_summary">',
         "    <!-- KiwiFox: section of popular addons.mozilla.org themes on the theme screen -->\n"
         '    <string name="kiwifox_section_amo">Popular Firefox themes</string>\n'
-        '    <string name="kiwifox_amo_summary">The most-used themes on addons.mozilla.org that convert completely: colors only, no images, readable address bar, and each one looks different.</string>\n',
+        '    <string name="kiwifox_amo_summary">The most-used themes on addons.mozilla.org that convert completely: colors only, no images, readable address bar, and each one looks different.</string>\n'
+        "    <!-- KiwiFox: section of VS Code color themes on the theme screen -->\n"
+        '    <string name="kiwifox_section_vscode">VS Code themes</string>\n'
+        '    <string name="kiwifox_vscode_summary">Popular code editor themes, downloaded from Open VSX. The editor colors become the toolbar and homepage, and the accent color of the theme colors the icons. Themes with a light version use it in light mode.</string>\n',
         "strings.xml amo catalogue",
     )
 
@@ -1047,18 +1061,6 @@ def patch_app_icon_enum(text: str) -> str:
     )
 
 
-def patch_app_icon_repository(text: str) -> str:
-    """A KiwiFox group at the top of the app icon picker."""
-    icons = "".join(f"                        AppIcon.{suffix},\n" for suffix, _, _ in KIWI_APP_ICONS)
-    return insert_before(
-        text,
-        "                IconGroupTitle(R.string.alternative_app_icon_group_featured) to\n",
-        "                IconGroupTitle(R.string.kiwifox_app_icon_group) to\n"
-        "                    listOf(\n" + icons + "                    ),\n",
-        "AppIconRepository KiwiFox group",
-    )
-
-
 def patch_manifest_app_icons(text: str) -> str:
     """Launcher aliases for the KiwiFox icons, like Firefox's own (disabled until picked)."""
     aliases = "".join(
@@ -1092,10 +1094,98 @@ def patch_app_icon_strings(text: str) -> str:
     return insert_after(
         text,
         '    <string name="alternative_app_icon_group_featured">Featured</string>\n',
-        "    <!-- KiwiFox: the app icon picker\'s KiwiFox group and its icons -->\n"
-        '    <string name="kiwifox_app_icon_group">KiwiFox</string>\n' + titles,
+        "    <!-- KiwiFox: titles of the KiwiFox app icons -->\n" + titles,
         "strings.xml app icons",
     )
+
+
+KIWI_APP_NAME = "KiwiFox"
+KIWI_DEFAULT_ICON = "kiwi"  # the KIWI_APP_ICONS name used as the app's default icon
+
+
+def patch_app_name(text: str) -> str:
+    """The app's name (launcher label, and every string that uses @string/app_name) is KiwiFox."""
+    return re.sub(
+        r'(<string name="app_name" translatable="false">)[^<]*(</string>)',
+        lambda m: m.group(1) + KIWI_APP_NAME + m.group(2),
+        text,
+        count=1,
+    )
+
+
+def patch_manifest_default_icon(text: str) -> str:
+    """The KiwiFox icon is the app's default icon (the .App launcher alias takes the application's icon)."""
+    return replace_once(
+        text,
+        '        android:icon="@mipmap/ic_launcher"\n'
+        '        android:label="@string/app_name"\n'
+        '        android:roundIcon="@mipmap/ic_launcher_round"\n',
+        f'        android:icon="@mipmap/kiwifox_launcher_{KIWI_DEFAULT_ICON}"\n'
+        '        android:label="@string/app_name"\n'
+        f'        android:roundIcon="@mipmap/kiwifox_launcher_{KIWI_DEFAULT_ICON}"\n',
+        "AndroidManifest default icon",
+    )
+
+
+def patch_app_icon_default(text: str) -> str:
+    """The picker's Default entry shows the KiwiFox icon (the round icon over the picker's default white)."""
+    return replace_once(
+        text,
+        "    AppDefault(\n"
+        '        aliasSuffix = "App",\n'
+        "        iconBackground = IconBackground.Color(colorResId = R.color.ic_launcher_background),\n",
+        "    AppDefault(\n"
+        '        aliasSuffix = "App",\n'
+        f"        iconForegroundId = R.drawable.kiwifox_icon_{KIWI_DEFAULT_ICON},\n",
+        "AppIcon default",
+    )
+
+
+def patch_homepage_wordmark(text: str) -> str:
+    """The homepage shows the KiwiFox icon and the app's name in place of the Firefox logo and wordmark."""
+    text = replace_once(
+        text,
+        "        painter = painterResource(getAttr(R.attr.fenixWordmarkLogo)),\n",
+        f"        painter = painterResource(R.drawable.kiwifox_icon_{KIWI_DEFAULT_ICON}),\n",
+        "WordmarkAndLogo logo",
+    )
+    return replace_once(
+        text,
+        "    Image(\n"
+        "        modifier =\n"
+        "            Modifier.semantics {\n"
+        "                    testTagsAsResourceId = true\n"
+        "                    testTag = HOMEPAGE_WORDMARK_TEXT\n"
+        "                }\n"
+        "                .height(dimensionResource(R.dimen.wordmark_text_height)),\n"
+        "        painter = painterResource(getAttr(R.attr.fenixWordmarkText)),\n"
+        "        colorFilter = color?.let { ColorFilter.tint(it) },\n"
+        "        contentDescription = stringResource(R.string.app_name),\n"
+        "    )\n",
+        "    androidx.compose.material3.Text(\n"
+        "        text = stringResource(R.string.app_name),\n"
+        "        modifier =\n"
+        "            Modifier.semantics {\n"
+        "                testTagsAsResourceId = true\n"
+        "                testTag = HOMEPAGE_WORDMARK_TEXT\n"
+        "            },\n"
+        "        color = color ?: androidx.compose.material3.MaterialTheme.colorScheme.onSurface,\n"
+        "        style = androidx.compose.material3.MaterialTheme.typography.headlineMedium,\n"
+        "        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,\n"
+        "    )\n",
+        "WordmarkAndLogo wordmark",
+    )
+
+
+def apply_identity_patches(root: Path) -> None:
+    """KiwiFox's name and default icon."""
+    for rel in (f"{FENIX}/res/values/static_strings.xml", "mobile/android/fenix/app/src/release/res/values/static_strings.xml"):
+        patch(root, rel, patch_app_name)
+    patch(root, f"{FENIX}/AndroidManifest.xml", patch_manifest_default_icon)
+    patch(root, f"{FENIX}/java/org/mozilla/fenix/home/ui/WordmarkAndLogo.kt", patch_homepage_wordmark)
+    icons = f"{FENIX}/java/org/mozilla/fenix/iconpicker/AppIcon.kt"
+    if (root / icons).exists():
+        patch(root, icons, patch_app_icon_default)
 
 
 def apply_app_icon_patches(root: Path) -> None:
@@ -1104,7 +1194,6 @@ def apply_app_icon_patches(root: Path) -> None:
     if not (root / f"{icons}/AppIcon.kt").exists():
         return
     patch(root, f"{icons}/AppIcon.kt", patch_app_icon_enum)
-    patch(root, f"{icons}/AppIconRepository.kt", patch_app_icon_repository)
     patch(root, f"{FENIX}/AndroidManifest.xml", patch_manifest_app_icons)
     patch(root, f"{FENIX}/res/values/strings.xml", patch_app_icon_strings)
 
@@ -1363,6 +1452,7 @@ def main() -> None:
         apply_import_patches(root)
         apply_menu_patches(root)
         apply_app_icon_patches(root)
+        apply_identity_patches(root)
     except AnchorMissing as e:
         sys.exit(f"APPLY FAILED: {e}")
 

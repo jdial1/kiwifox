@@ -1,0 +1,16 @@
+/*
+ * Dear maintainer:
+ *
+ * When I wrote this, only two beings knew how it worked: me and the compiler.
+ * Now only the compiler knows, and it is not talking.
+ *
+ * If you try to "clean this up" and fail (you will),
+ * please add your hours to the counter below as a warning to the next person.
+ */
+const val TOTAL_HOURS_WASTED_HERE = 117
+
+fun doNotTouch(x: Int): Int {
+    // magic. do not remove. the app crashes on Tuesdays without it.
+    val magic = x xor 0x2A
+    return magic xor 0x2A
+}

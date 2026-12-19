@@ -34,6 +34,11 @@ data class KiwiTheme(
     val converter: Int = 0,
     /** Toolbar icons from a userChrome.css theme: icon key ([CssIconExtractor.BUTTONS]) -> file in the theme folder. */
     val icons: Map<String, String> = emptyMap(),
+    /**
+     * Code syntax colors of a VS Code theme, by mode ("light", "dark") and token ([SYNTAX_TOKENS]), for the
+     * code stream live wallpaper. Empty for other themes.
+     */
+    val syntax: Map<String, Map<String, Int>> = emptyMap(),
 ) {
     /**
      * A desktop header for one mode: [toolbar] and [field] are desktop `toolbar` and `toolbar_field` with
@@ -105,6 +110,9 @@ data class KiwiTheme(
             }
             json.put("header", h)
         }
+        if (syntax.isNotEmpty()) {
+            json.put("syntax", JSONObject(syntax.mapValues { (_, tokens) -> JSONObject(tokens.mapValues { toHex(it.value) }) }))
+        }
         return json.toString(2)
     }
 
@@ -158,8 +166,20 @@ data class KiwiTheme(
                 icons = json.optJSONObject("icons")?.let { o ->
                     o.keys().asSequence().mapNotNull { k -> o.optString(k).takeIf { it.isNotBlank() }?.let { k to it } }.toMap()
                 }.orEmpty(),
+                syntax = json.optJSONObject("syntax")?.let { modes ->
+                    modes.keys().asSequence().mapNotNull { mode ->
+                        val tokens = modes.optJSONObject(mode) ?: return@mapNotNull null
+                        mode to tokens.keys().asSequence().filter { it in SYNTAX_TOKENS }
+                            .mapNotNull { k -> runCatching { k to parseHex(tokens.getString(k)) }.getOrNull() }.toMap()
+                    }.toMap()
+                }.orEmpty(),
             )
         }
+
+        /** Token kinds a theme's [syntax] colors. */
+        val SYNTAX_TOKENS = listOf(
+            "background", "text", "comment", "keyword", "string", "number", "function", "type", "variable", "operator", "cursor",
+        )
 
         private fun headerFromJson(obj: JSONObject?): Map<String, HeaderSpec> {
             if (obj == null) return emptyMap()

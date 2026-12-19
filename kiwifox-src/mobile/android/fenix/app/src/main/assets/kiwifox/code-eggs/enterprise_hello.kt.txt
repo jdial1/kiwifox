@@ -1,0 +1,26 @@
+// Hello, World! Enterprise Edition. Fully configurable, highly scalable, mostly greeting.
+interface GreetingStrategy { fun greet(): String }
+
+abstract class AbstractGreetingStrategyFactory {
+    abstract fun createGreetingStrategy(): GreetingStrategy
+}
+
+class DefaultHelloWorldGreetingStrategyFactoryImpl : AbstractGreetingStrategyFactory() {
+    override fun createGreetingStrategy() = object : GreetingStrategy {
+        override fun greet() = StringBuilder().append("Hello").append(", ").append("World").append("!").toString()
+    }
+}
+
+object GreetingStrategyFactoryProviderSingletonManager {
+    private val factory: AbstractGreetingStrategyFactory by lazy { DefaultHelloWorldGreetingStrategyFactoryImpl() }
+    fun getGreetingStrategyFactoryInstance() = factory
+}
+
+fun main() {
+    println(
+        GreetingStrategyFactoryProviderSingletonManager
+            .getGreetingStrategyFactoryInstance()
+            .createGreetingStrategy()
+            .greet(),
+    )
+}

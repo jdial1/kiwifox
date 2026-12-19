@@ -13,14 +13,15 @@ import androidx.compose.ui.platform.LocalContext
 
 /**
  * Animated homepage wallpapers (Settings > Customize > Homepage wallpaper > Live wallpaper): looping
- * animations in assets/kiwifox/loops, made from tools/loop-src by tools/make_loop_wallpapers.py. Each plays
- * only while it is on screen, and stands still when the system's animations are off.
+ * animations in assets/kiwifox/loops, made from tools/loop-src by tools/make_loop_wallpapers.py, and the
+ * code stream ([CodeStreamWallpaper], no [loop]). Each plays only while it is on screen, and stands still
+ * when the system's animations are off.
  */
 enum class KiwiLiveWallpaper(
     val label: String,
     val summary: String,
-    /** The animated WebP in assets/kiwifox/loops. */
-    val loop: String,
+    /** The animated WebP in assets/kiwifox/loops, or null for the code stream. */
+    val loop: String?,
     /** The loop's top and bottom edge colors (ARGB), which fill the screen above and below it. */
     val loopTop: Long,
     val loopBottom: Long,
@@ -31,6 +32,7 @@ enum class KiwiLiveWallpaper(
     RAINBOW_RINGS("Rainbow rings", "Spinning rings of color", "rainbow_rings", 0xFF262626, 0xFF262626),
     CORAL_CUBE("Coral cube", "A turning cube on dark gray", "coral_cube", 0xFF141418, 0xFF141418),
     VIOLET_CUBE("Violet cube", "A turning cube on violet", "violet_cube", 0xFF8738EA, 0xFF873BED),
+    CODE_STREAM("Code stream", "Code typed out in the theme's syntax colors", null, 0, 0),
 }
 
 /** Plays [wallpaper], animated while it is on screen unless the system's animations are off. */
@@ -42,13 +44,18 @@ internal fun LiveWallpaperCanvas(wallpaper: KiwiLiveWallpaper, modifier: Modifie
             .getOrDefault(1f) > 0f
     }
     key(wallpaper) {
-        LoopWallpaper(
-            wallpaper.loop,
-            wallpaper.loopTop.toInt(),
-            wallpaper.loopBottom.toInt(),
-            animate,
-            KiwiWallpaper.zoom,
-            modifier,
-        )
+        val loop = wallpaper.loop
+        if (loop == null) {
+            CodeStreamWallpaper(animate, modifier)
+        } else {
+            LoopWallpaper(
+                loop,
+                wallpaper.loopTop.toInt(),
+                wallpaper.loopBottom.toInt(),
+                animate,
+                KiwiWallpaper.zoom,
+                modifier,
+            )
+        }
     }
 }

@@ -1,0 +1,18 @@
+class WorksOnMyMachineException : RuntimeException("It works on my machine.")
+
+fun deploy(machine: String) {
+    val mine = "Steves-Laptop"
+    if (machine != mine) {
+        // Solution: ship my machine.
+        throw WorksOnMyMachineException()
+    }
+    println("Deployed. 0 bugs found. (0 tests run)")
+}
+
+fun fixBug(e: Throwable) = try {
+    throw e
+} catch (e: Exception) {
+    searchStackOverflow(e.message).first().copyPaste()
+} finally {
+    println("// it compiles, ship it")
+}

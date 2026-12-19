@@ -111,6 +111,7 @@ class KiwiThemeScreenshotTest {
         KiwiThemeManager.themes.forEach { shots.add(Shot("bundled-" + it.id.removePrefix("bundled-"), it)) }
         shots.addAll(catalogueThemes())
         shots.addAll(amoThemes(context))
+        shots.addAll(vsCodeThemes(context, outDir))
         option(outDir, "only")?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }?.let { only ->
             shots.retainAll { shot -> only.any { shot.label.startsWith(it) } }
         }
@@ -147,6 +148,38 @@ class KiwiThemeScreenshotTest {
         KiwiThemeManager.select(context, null)
     }
 
+    /** The code stream live wallpaper, still, with each VS Code catalogue theme in light and dark mode. */
+    @Test
+    fun `render the code stream`() {
+        val outDir = System.getenv("KIWIFOX_SHOT_DIR")?.let(::File) ?: return
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        KiwiThemeManager.ensureLoaded(context)
+        val shots = vsCodeThemes(context, outDir)
+        if (shots.isEmpty()) return
+        var dark by mutableStateOf(false)
+        compose.setContent {
+            FirefoxTheme(theme = if (dark) Theme.Dark else Theme.Light) {
+                Box(modifier = Modifier.width(360.dp).height(640.dp)) {
+                    CodeStreamWallpaper(animate = false, modifier = Modifier.fillMaxWidth().height(640.dp))
+                }
+            }
+        }
+        for (shot in shots) {
+            for (mode in listOf(false, true)) {
+                compose.runOnIdle {
+                    KiwiThemeManager.select(context, shot.theme)
+                    dark = mode
+                }
+                compose.waitForIdle()
+                val bitmap = compose.onRoot().captureToImage().asAndroidBitmap()
+                val file = File(outDir, "code-${shot.label.removePrefix("vscode-")}-${if (mode) "dark" else "light"}.png")
+                FileOutputStream(file).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                println("SHOT ${file.name}")
+            }
+        }
+        KiwiThemeManager.select(context, null)
+    }
+
     /**
      * [ThemeCatalog.AMO_ENTRIES] plus KIWIFOX_EXTRA_AMO slugs, through the app's importer from
      * KIWIFOX_AMO_DIR/<slug>.xpi, saved like a user import so header images are on disk.
@@ -164,6 +197,40 @@ class KiwiThemeScreenshotTest {
             val xpi = File(dir, "$slug.xpi").takeIf { it.isFile } ?: return@mapNotNull null
             val theme = ThemeImporter(offline).importFile(xpi.readBytes(), xpi.name).theme
             Shot("amo-" + slug.trimEnd('_'), KiwiThemeManager.saveImported(context, theme.copy(name = name)))
+        }
+    }
+
+    /**
+     * [ThemeCatalog.VS_CODE_ENTRIES] through the app's importer (its Open VSX links, fragments included),
+     * with Open VSX served from `<publisher>_<name>.vsix` files in the `vscode_dir` option or KIWIFOX_VSIX_DIR.
+     */
+    private fun vsCodeThemes(context: Context, outDir: File): List<Shot> {
+        val dir = (option(outDir, "vscode_dir") ?: System.getenv("KIWIFOX_VSIX_DIR"))?.let(::File)?.takeIf { it.isDirectory }
+            ?: return emptyList()
+        val local = object : mozilla.components.concept.fetch.Client() {
+            override fun fetch(request: mozilla.components.concept.fetch.Request): mozilla.components.concept.fetch.Response {
+                val url = request.url
+                val body = when {
+                    url.startsWith("https://open-vsx.org/api/") -> {
+                        val (pub, ext) = url.removePrefix("https://open-vsx.org/api/").split('/')
+                        org.json.JSONObject().put("displayName", ext)
+                            .put("files", org.json.JSONObject().put("download", "https://local.test/${pub}_$ext.vsix")).toString().toByteArray()
+                    }
+                    url.startsWith("https://local.test/") -> File(dir, url.removePrefix("https://local.test/")).readBytes()
+                    else -> throw java.io.IOException("offline test: $url")
+                }
+                return mozilla.components.concept.fetch.Response(
+                    url, 200, mozilla.components.concept.fetch.MutableHeaders(),
+                    mozilla.components.concept.fetch.Response.Body(body.inputStream()),
+                )
+            }
+        }
+        return ThemeCatalog.VS_CODE_ENTRIES.mapNotNull { entry ->
+            val imported = runCatching { ThemeImporter(local).importUrl(entry.repoUrl) }
+                .onFailure { println("VSCODE ${entry.name} FAILED: ${it.message}") }.getOrNull() ?: return@mapNotNull null
+            println("VSCODE ${entry.name}: ${imported.notes}")
+            val slug = entry.name.lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-')
+            Shot("vscode-$slug", KiwiThemeManager.saveImported(context, imported.theme.copy(name = entry.name)))
         }
     }
 

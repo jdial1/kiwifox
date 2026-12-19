@@ -347,6 +347,7 @@ private fun KiwiThemesScreen(
         val catalogues = listOf(
             Triple(R.string.kiwifox_section_amo_images, R.string.kiwifox_amo_images_summary, ThemeCatalog.AMO_IMAGE_ENTRIES),
             Triple(R.string.kiwifox_section_amo, R.string.kiwifox_amo_summary, ThemeCatalog.AMO_ENTRIES),
+            Triple(R.string.kiwifox_section_vscode, R.string.kiwifox_vscode_summary, ThemeCatalog.VS_CODE_ENTRIES),
             Triple(R.string.kiwifox_section_catalog, R.string.kiwifox_catalog_summary, ThemeCatalog.ENTRIES),
         )
         for ((titleRes, summaryRes, entries) in catalogues) {
@@ -366,6 +367,8 @@ private fun KiwiThemesScreen(
                         name = entry.name,
                         subtitle = if (entry.users > 0) {
                             "${entry.author} · ${"%,d".format(entry.users)} users · ${entry.description}"
+                        } else if (entry.downloads > 0) {
+                            "${entry.author} · ${"%,d".format(entry.downloads)} downloads · ${entry.description}"
                         } else {
                             "${entry.author} · ★ ${entry.stars} · ${entry.description}"
                         },
