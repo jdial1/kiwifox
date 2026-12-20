@@ -25,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
@@ -38,6 +39,11 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.withStyle
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.key
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
+import kotlin.math.exp
 import kotlin.random.Random
 
 /**
@@ -208,101 +214,183 @@ internal object KiwiCodeStream {
         )
     }
 
-    fun styled(line: String, highlighter: Highlighter, colors: Map<String, Color>): AnnotatedString = buildAnnotatedString {
+    /** The theme's bold/italic flags by token kind for [dark] or light mode (VS Code themes; else none). */
+    fun fontStyles(theme: KiwiTheme?, dark: Boolean): Map<String, Int> {
+        val tokens = theme?.syntax?.get(if (dark) "dark" else "light") ?: return emptyMap()
+        return tokens.filterKeys { it.endsWith(VsCodeTheme.STYLE_SUFFIX) }.mapKeys { it.key.removeSuffix(VsCodeTheme.STYLE_SUFFIX) }
+    }
+
+    fun styled(
+        line: String,
+        highlighter: Highlighter,
+        colors: Map<String, Color>,
+        styles: Map<String, Int> = emptyMap(),
+    ): AnnotatedString = buildAnnotatedString {
         var at = 0
         for ((start, end, kind) in highlighter.spans(line)) {
             if (start > at) append(line.substring(at, start))
-            withStyle(SpanStyle(color = colors[kind] ?: colors.getValue("text"))) { append(line.substring(start, end)) }
+            val flags = styles[kind] ?: 0
+            val span = SpanStyle(
+                color = colors[kind] ?: colors.getValue("text"),
+                fontWeight = if (flags and VsCodeTheme.STYLE_BOLD != 0) androidx.compose.ui.text.font.FontWeight.Bold else null,
+                fontStyle = if (flags and VsCodeTheme.STYLE_ITALIC != 0) androidx.compose.ui.text.font.FontStyle.Italic else null,
+            )
+            withStyle(span) { append(line.substring(start, end)) }
             at = end
         }
         if (at < line.length) append(line.substring(at))
     }
 }
 
-/** Types code from the bottom of the screen up, as a terminal does. Stands still when [animate] is false. */
+/** A finished line, keyed so it is laid out once while it scrolls up. */
+private class DoneLine(val id: Long, val text: AnnotatedString)
+
+/** What [CodeStreamWallpaper] types; separate state, so typing redraws only the line being typed. */
+private class StreamState(first: String) {
+    val done = mutableStateListOf<DoneLine>()
+    var current by mutableStateOf(first)
+    var typed by mutableIntStateOf(0)
+    var cursorOn by mutableStateOf(true)
+    /** Pixels the text still has to move up: added when the text grows, eased to 0 every frame. */
+    val lag = mutableFloatStateOf(0f)
+    var nextId = 0L
+}
+
+/**
+ * Types code from the bottom of the screen up, as a terminal does, and glides the text up as it grows.
+ * Stands still when [animate] is false.
+ */
 @Composable
 internal fun CodeStreamWallpaper(animate: Boolean, modifier: Modifier) {
     val context = LocalContext.current
     val scheme = MaterialTheme.colorScheme
     val dark = scheme.background.luminance() < 0.5f
-    val colors = KiwiCodeStream.palette(KiwiThemeManager.current, dark, scheme)
+    val theme = KiwiThemeManager.current
+    val colors = remember(theme, dark, scheme) { KiwiCodeStream.palette(theme, dark, scheme) }
+    val styles = remember(theme, dark) { KiwiCodeStream.fontStyles(theme, dark) }
+    // A coding font: the style's font when it is one of KiwiFox's coding fonts, else JetBrains Mono.
+    val fontFile = KiwiThemeManager.style.fontFile
+    val codeFont = remember(fontFile) {
+        val bundled = KiwiThemeManager.bundledFonts(context)
+        val name = fontFile?.takeIf { it in bundled } ?: CODE_FONT
+        KiwiThemeManager.typeface(context, name)?.let { FontFamily(it) } ?: FontFamily.Monospace
+    }
     val feed = remember { KiwiCodeStream.Feed(context) }
     val highlighter = remember(colors) { KiwiCodeStream.Highlighter() }
-    // Finished lines (styled once) and the line being typed.
-    val done = remember(colors) { mutableStateListOf<AnnotatedString>() }
-    var current by remember(colors) { mutableStateOf(feed.next()) }
-    var typed by remember(colors) { mutableIntStateOf(0) }
-    var cursorOn by remember { mutableStateOf(true) }
+    val state = remember(colors) { StreamState(feed.next()) }
     BoxWithConstraints(modifier = modifier.background(colors.getValue("background"))) {
         // The font size that fits COLUMNS monospace characters across the width (a character is 0.6 em wide).
         val density = LocalDensity.current
         val fontPx = with(density) { (maxWidth.toPx() - 16.dp.toPx()) / (COLUMNS * CHAR_WIDTH_EM) }
-        val fontSize = with(density) { fontPx.toSp() }
-        val lineHeight = with(density) { (fontPx * LINE_HEIGHT_EM).toSp() }
-        val style = TextStyle(fontFamily = FontFamily.Monospace, fontSize = fontSize, lineHeight = lineHeight)
+        val style = remember(fontPx, codeFont) {
+            with(density) {
+                TextStyle(fontFamily = codeFont, fontSize = fontPx.toSp(), lineHeight = (fontPx * LINE_HEIGHT_EM).toSp())
+            }
+        }
         val rows = (constraints.maxHeight / (fontPx * LINE_HEIGHT_EM)).toInt() + 1
         val keep = rows + 2
-        LaunchedEffect(colors, animate) {
+        LaunchedEffect(state, animate, keep) {
+            fun finish(line: String) {
+                state.done.add(DoneLine(state.nextId++, KiwiCodeStream.styled(line, highlighter, colors, styles)))
+                // Trim old lines in batches, rarely: a trim shrinks the text, which must not move it.
+                if (state.done.size > keep * 2) state.done.removeRange(0, state.done.size - keep)
+            }
             if (!animate) {
                 // A still screen of code.
-                done.clear()
-                repeat(keep) { done.add(KiwiCodeStream.styled(feed.next(), highlighter, colors)) }
-                current = feed.next()
-                typed = 0
+                state.done.clear()
+                repeat(keep) { finish(feed.next()) }
+                state.current = feed.next()
+                state.typed = 0
                 return@LaunchedEffect
             }
             var last = withFrameMillis { it }
             var budget = 0.0
             var pauseUntil = 0L
             // Each line gets its own speed: 2x to 3x the base speed.
-            var lineSpeed = CHARS_PER_MS * (MIN_SPEEDUP + Random.nextDouble() * (MAX_SPEEDUP - MIN_SPEEDUP))
+            fun speed() = CHARS_PER_MS * (MIN_SPEEDUP + Random.nextDouble() * (MAX_SPEEDUP - MIN_SPEEDUP))
+            var lineSpeed = speed()
             var blinkAt = last
             while (true) {
                 val now = withFrameMillis { it }
-                val dt = now - last
+                val dt = (now - last).coerceIn(0L, MAX_FRAME_MS)
                 last = now
+                // Ease the text up: the lag shrinks by the same share every millisecond.
+                val lag = state.lag.floatValue
+                if (lag != 0f) state.lag.floatValue = if (lag < 0.5f) 0f else (lag * exp(-dt / SCROLL_EASE_MS)).toFloat()
                 if (now - blinkAt > BLINK_MS) {
-                    cursorOn = !cursorOn
+                    state.cursorOn = !state.cursorOn
                     blinkAt = now
                 }
                 if (now < pauseUntil) continue
-                val line = current
+                val line = state.current
                 // Indentation appears at once; the rest is typed at a jittery pace.
-                if (typed == 0) typed = line.length - line.trimStart().length
+                if (state.typed == 0) state.typed = line.length - line.trimStart().length
                 budget += dt * lineSpeed * (0.6 + Random.nextDouble() * 0.8)
                 val step = budget.toInt()
                 if (step > 0) {
                     budget -= step
-                    typed = minOf(line.length, typed + step)
+                    state.typed = minOf(line.length, state.typed + step)
                 }
-                if (typed >= line.length) {
-                    done.add(KiwiCodeStream.styled(line, highlighter, colors))
-                    while (done.size > keep) done.removeAt(0)
-                    current = feed.next()
-                    typed = 0
+                if (state.typed >= line.length) {
+                    finish(line)
+                    state.current = feed.next()
+                    state.typed = 0
                     budget = 0.0
                     pauseUntil = now + (if (line.isBlank()) BLANK_PAUSE_MS else LINE_PAUSE_MS) / 2
-                    lineSpeed = CHARS_PER_MS * (MIN_SPEEDUP + Random.nextDouble() * (MAX_SPEEDUP - MIN_SPEEDUP))
+                    lineSpeed = speed()
                 }
             }
         }
         // The newest line sits at the bottom; older lines grow upward past the top edge, which clips them.
-        Box(modifier = Modifier.fillMaxSize().clipToBounds().padding(horizontal = 8.dp), contentAlignment = Alignment.BottomStart) {
-            Column(modifier = Modifier.wrapContentHeight(align = Alignment.Bottom, unbounded = true)) {
-                for (l in done) Text(l, style = style, color = colors.getValue("text"))
-                if (animate) {
-                    val partial = buildAnnotatedString {
-                        append(KiwiCodeStream.styled(current.take(typed), highlighter.fork(), colors))
-                        withStyle(SpanStyle(color = if (cursorOn) colors.getValue("cursor") else Color.Transparent)) { append("█") }
+        // A slight blur softens the code into a background (Android 12+; older versions skip it).
+        Box(
+            modifier = Modifier.fillMaxSize().clipToBounds().blur(GLASS_BLUR).padding(horizontal = 8.dp),
+            contentAlignment = Alignment.BottomStart,
+        ) {
+            var height by remember(state) { mutableIntStateOf(-1) }
+            Column(
+                modifier = Modifier
+                    .wrapContentHeight(align = Alignment.Bottom, unbounded = true)
+                    .onSizeChanged { size ->
+                        // Growth moves the text up at once; hold it down by that much and let it glide.
+                        if (height >= 0 && size.height > height && animate) state.lag.floatValue += (size.height - height).toFloat()
+                        height = size.height
                     }
-                    Text(partial, style = style, color = colors.getValue("text"))
-                }
+                    .graphicsLayer { translationY = state.lag.floatValue },
+            ) {
+                DoneLines(state, style, colors.getValue("text"))
+                if (animate) TypingLine(state, highlighter, colors, styles, style)
             }
         }
+        // Frosted glass: the background color over the code, so it sits behind the page's own content.
+        Box(modifier = Modifier.fillMaxSize().background(colors.getValue("background").copy(alpha = GLASS_ALPHA)))
     }
 }
 
+@Composable
+private fun DoneLines(state: StreamState, style: TextStyle, color: Color) {
+    for (line in state.done) {
+        key(line.id) { Text(line.text, style = style, color = color) }
+    }
+}
+
+@Composable
+private fun TypingLine(
+    state: StreamState,
+    highlighter: KiwiCodeStream.Highlighter,
+    colors: Map<String, Color>,
+    styles: Map<String, Int>,
+    style: TextStyle,
+) {
+    val partial = buildAnnotatedString {
+        append(KiwiCodeStream.styled(state.current.take(state.typed), highlighter.fork(), colors, styles))
+        withStyle(SpanStyle(color = if (state.cursorOn) colors.getValue("cursor") else Color.Transparent)) { append("\u2588") }
+    }
+    Text(partial, style = style, color = colors.getValue("text"))
+}
+
 private const val CHARS_PER_MS = 0.25
+private const val CODE_FONT = "JetBrainsMono.ttf"
 private const val MIN_SPEEDUP = 2.0
 private const val MAX_SPEEDUP = 3.0
 private const val LINE_PAUSE_MS = 25L
@@ -311,3 +399,7 @@ private const val COLUMNS = 60
 private const val CHAR_WIDTH_EM = 0.6f
 private const val LINE_HEIGHT_EM = 1.3f
 private const val BLINK_MS = 500L
+private const val SCROLL_EASE_MS = 70.0
+private const val GLASS_ALPHA = 0.3f
+private val GLASS_BLUR = 0.8.dp
+private const val MAX_FRAME_MS = 100L

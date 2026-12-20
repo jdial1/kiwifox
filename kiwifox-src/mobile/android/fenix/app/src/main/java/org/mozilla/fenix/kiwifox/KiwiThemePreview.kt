@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -49,7 +50,7 @@ import mozilla.components.ui.icons.R as iconsR
  * It shows the mode the app is in now.
  */
 @Composable
-internal fun ThemeToolbarPreview(theme: KiwiTheme, modifier: Modifier = Modifier) {
+internal fun ThemeToolbarPreview(theme: KiwiTheme, modifier: Modifier = Modifier, compact: Boolean = false) {
     val context = LocalContext.current
     val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val roles = KiwiPalette.complete(if (dark) theme.dark else theme.light)
@@ -72,8 +73,9 @@ internal fun ThemeToolbarPreview(theme: KiwiTheme, modifier: Modifier = Modifier
     val borderColor = role("fieldBorder")
 
     Row(
+        // Compact: sized to its content, with an address field half as wide, to sit beside a list row's text.
         modifier = modifier
-            .fillMaxWidth()
+            .then(if (compact) Modifier else Modifier.fillMaxWidth())
             .height(PREVIEW_DP.dp)
             .clip(RoundedCornerShape(8.dp))
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(8.dp))
@@ -87,14 +89,14 @@ internal fun ThemeToolbarPreview(theme: KiwiTheme, modifier: Modifier = Modifier
                     drawRect(bar)
                 }
             }
-            .padding(horizontal = 8.dp),
+            .padding(horizontal = if (compact) 6.dp else 8.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp),
     ) {
         ToolbarIcon(loaded?.icons?.get("home"), iconsR.drawable.mozac_ic_home_24, icons)
         Row(
             modifier = Modifier
-                .weight(1f)
+                .then(if (compact) Modifier.width(COMPACT_FIELD_DP.dp) else Modifier.weight(1f))
                 .height(FIELD_DP.dp)
                 .clip(RoundedCornerShape(fieldRadius))
                 .background(field)
@@ -105,12 +107,19 @@ internal fun ThemeToolbarPreview(theme: KiwiTheme, modifier: Modifier = Modifier
                         Modifier
                     },
                 )
-                .padding(horizontal = 10.dp),
+                .padding(horizontal = if (compact) 7.dp else 10.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 6.dp),
         ) {
             ToolbarIcon(loaded?.icons?.get("shield"), iconsR.drawable.mozac_ic_shield_checkmark_24, text, 14.dp)
-            Text("example.com", color = text, fontSize = 12.sp, maxLines = 1)
+            Text(
+                "example.com",
+                color = text,
+                fontSize = if (compact) 10.sp else 12.sp,
+                maxLines = 1,
+                softWrap = false,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Clip,
+            )
         }
         Box(
             modifier = Modifier
@@ -138,6 +147,7 @@ private class Loaded(val header: KiwiHeader?, val icons: Map<String, ImageBitmap
 
 private const val PREVIEW_DP = 44f
 private const val FIELD_DP = 30f
+private const val COMPACT_FIELD_DP = 92f
 private const val REAL_FIELD_DP = 48f
 private const val STATUS_DP = 24f
 private const val WINDOW_FACTOR = 6f

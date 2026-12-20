@@ -84,6 +84,7 @@ internal object KiwiViewTint {
     private const val RGB = 0xFFFFFF
     private const val ALPHA = -0x1000000
     private const val MAX_DEPTH = 6
+    private const val OPAQUE_ALPHA = 0xF0
 
     private val maps = WeakHashMap<Activity, Maps>()
     private val applied = WeakHashMap<Any, HashMap<String, Any>>()
@@ -128,7 +129,7 @@ internal object KiwiViewTint {
 
     /** Tints [root] and everything under it once. */
     fun tint(root: View) {
-        val palette = palette(root.context) ?: return
+        val palette = palette(root.context) ?: return fontsOnly(root, 0)
         val activity = root.context.findKiwiActivity() ?: return
         val m = mapsFor(activity, palette)
         walk(root, m, 0)
@@ -182,7 +183,98 @@ internal object KiwiViewTint {
             v.progressTintList?.let { csl -> remapOnce(v, "progress", csl, m.front) { v.progressTintList = it } }
             v.indeterminateTintList?.let { csl -> remapOnce(v, "indeterminate", csl, m.front) { v.indeterminateTintList = it } }
         }
+        // The style's font file (imported or a bundled coding font) on View text too, bold and italic kept.
+        // System font families reach Views through the XML overlay (KiwiThemeManager.applyOverlay).
+        if (v is TextView) applyFont(v)
+        // Last: whatever color a text or icon ended up with, it must stand out from what is behind it.
+        // Firefox also colors some views from plain color resources (not theme attributes), which the
+        // maps above can't see: on a dark theme in light system mode those stayed black on black.
+        if (v is TextView || v is ImageView) ensureContrast(v, m)
     }
+
+    /** No theme colors (Firefox's own, or private mode): the style's font still reaches View text. */
+    private fun fontsOnly(view: View, depth: Int) {
+        if (depth == 0 && KiwiThemeManager.styleTypeface(view.context) == null) return
+        if (skip(view)) return
+        if (view is TextView) runCatching { applyFont(view) }
+        if (view is ViewGroup) for (i in 0 until view.childCount) fontsOnly(view.getChildAt(i), depth + 1)
+    }
+
+    private fun applyFont(v: TextView) {
+        val font = KiwiThemeManager.styleTypeface(v.context) ?: return
+        val current = v.typeface
+        if (applied[v]?.get("font") === current && current != null) return
+        val style = current?.style ?: android.graphics.Typeface.NORMAL
+        val typeface = android.graphics.Typeface.create(font, style)
+        v.typeface = typeface
+        mark(v, "font", v.typeface)
+    }
+
+    /** Moves a text or monochrome icon color that is too close to its background toward black or white. */
+    private fun ensureContrast(v: View, m: Maps) {
+        val back = backgroundBehind(v, m.palette) ?: return
+        if (v is TextView) {
+            val csl = v.textColors
+            if (applied[v]?.get("text") === csl && applied[v]?.get("textBack") == back) return
+            KiwiContrast.fix(csl, back)?.let { v.setTextColor(it) }
+            mark(v, "text", v.textColors)
+            mark(v, "textBack", back)
+            return
+        }
+        if (v !is ImageView) return
+        val tint = v.imageTintList
+        if (tint != null) {
+            if (applied[v]?.get("image") === tint && applied[v]?.get("imageBack") == back) return
+            KiwiContrast.fix(tint, back)?.let { v.imageTintList = it }
+        } else {
+            val drawable = v.drawable ?: return
+            if (applied[v]?.get("imageDrawable") === drawable && applied[v]?.get("imageBack") == back) return
+            mark(v, "imageDrawable", drawable)
+            // Photos, favicons and colorful logos are left alone: only single-color icons are tinted.
+            val color = KiwiContrast.iconColor(drawable) ?: return
+            val fixed = KiwiContrast.readable(color, back) ?: return
+            v.imageTintList = ColorStateList.valueOf(fixed)
+            mark(v, "imageDrawable", v.drawable)
+        }
+        mark(v, "image", v.imageTintList ?: return)
+        mark(v, "imageBack", back)
+    }
+
+    /** The opaque color drawn behind [v]: the nearest solid background up its parents, else the page. */
+    private fun backgroundBehind(v: View, palette: Map<String, Int>): Int? {
+        var view: View? = if (v is TextView) v else v.parent as? View
+        // A text view's own background (a chip, a badge) counts; an icon's own background is its ripple.
+        if (v is TextView && v is MaterialButton) view = v
+        while (view != null) {
+            solidColor(view)?.let { return it }
+            view = view.parent as? View
+        }
+        return palette["background"]?.let(KiwiPalette::opaque)
+    }
+
+    private fun solidColor(view: View): Int? {
+        if (view is MaterialCardView) return view.cardBackgroundColor.defaultColor.takeIf(::isOpaque)
+        val color = view.background?.let { colorOf(it, 0) } ?: return null
+        val tint = view.backgroundTintList?.defaultColor
+        return (tint ?: color).takeIf(::isOpaque)
+    }
+
+    private fun colorOf(d: Drawable, depth: Int): Int? {
+        if (depth > MAX_DEPTH) return null
+        return when (d) {
+            is ColorDrawable -> d.color
+            is GradientDrawable -> d.color?.defaultColor
+            is MaterialShapeDrawable -> d.fillColor?.defaultColor
+            is LayerDrawable -> (0 until d.numberOfLayers).firstNotNullOfOrNull { i ->
+                d.getDrawable(i)?.takeIf { d.getId(i) != android.R.id.mask }?.let { colorOf(it, depth + 1) }?.takeIf(::isOpaque)
+            }
+            is DrawableWrapper -> d.drawable?.let { colorOf(it, depth + 1) }
+            is DrawableContainer -> d.current.takeIf { it !== d }?.let { colorOf(it, depth + 1) }
+            else -> null
+        }
+    }
+
+    private fun isOpaque(color: Int) = (color ushr 24) >= OPAQUE_ALPHA
 
     private fun tintDrawable(d: Drawable, map: Map<Int, Int>, depth: Int) {
         if (depth > MAX_DEPTH) return

@@ -111,7 +111,15 @@ data class KiwiTheme(
             json.put("header", h)
         }
         if (syntax.isNotEmpty()) {
-            json.put("syntax", JSONObject(syntax.mapValues { (_, tokens) -> JSONObject(tokens.mapValues { toHex(it.value) }) }))
+            json.put(
+                "syntax",
+                JSONObject(
+                    syntax.mapValues { (_, tokens) ->
+                        // Colors as #RRGGBB; "<token>.style" bold/italic flags as numbers.
+                        JSONObject(tokens.mapValues { (k, v) -> if (k.endsWith(VsCodeTheme.STYLE_SUFFIX)) v else toHex(v) })
+                    },
+                ),
+            )
         }
         return json.toString(2)
     }
@@ -169,8 +177,14 @@ data class KiwiTheme(
                 syntax = json.optJSONObject("syntax")?.let { modes ->
                     modes.keys().asSequence().mapNotNull { mode ->
                         val tokens = modes.optJSONObject(mode) ?: return@mapNotNull null
-                        mode to tokens.keys().asSequence().filter { it in SYNTAX_TOKENS }
-                            .mapNotNull { k -> runCatching { k to parseHex(tokens.getString(k)) }.getOrNull() }.toMap()
+                        mode to tokens.keys().asSequence().mapNotNull { k ->
+                            when {
+                                k in SYNTAX_TOKENS -> runCatching { k to parseHex(tokens.getString(k)) }.getOrNull()
+                                k.endsWith(VsCodeTheme.STYLE_SUFFIX) && k.removeSuffix(VsCodeTheme.STYLE_SUFFIX) in SYNTAX_TOKENS ->
+                                    k to tokens.optInt(k)
+                                else -> null
+                            }
+                        }.toMap()
                     }.toMap()
                 }.orEmpty(),
             )

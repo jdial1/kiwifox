@@ -61,7 +61,9 @@ class VsCodeThemeTest {
     fun `syntax colors come from token rules`() {
         val theme = JSONObject(
             """{"colors":{"editor.background":"#282A36","editor.foreground":"#F8F8F2","editorCursor.foreground":"#F8F8F0"},
-               "tokenColors":[{"scope":"comment","settings":{"foreground":"#6272A4"}},
+               "tokenColors":[{"scope":"comment","settings":{"foreground":"#6272A4","fontStyle":"italic"}},
+                              {"scope":"entity.name.type","settings":{"fontStyle":"bold italic"}},
+                              {"scope":"entity.name.function","settings":{"fontStyle":""}},
                               {"scope":["keyword.operator","keyword"],"settings":{"foreground":"#FF79C6"}},
                               {"scope":"source.js string.quoted","settings":{"foreground":"#F1FA8C"}},
                               {"scope":"entity.name.function","settings":{"foreground":"#50FA7B"}}]}""",
@@ -73,6 +75,13 @@ class VsCodeThemeTest {
         assertEquals("#F1FA8C", s["string"])
         assertEquals("#50FA7B", s["function"])
         assertEquals("#F8F8F0", s["cursor"])
+        // Bold and italic: flags by kind; an empty fontStyle means none.
+        val raw = VsCodeTheme.syntaxColors(theme)
+        assertEquals(VsCodeTheme.STYLE_ITALIC, raw["comment.style"])
+        assertEquals(VsCodeTheme.STYLE_BOLD or VsCodeTheme.STYLE_ITALIC, raw["type.style"])
+        assertEquals(null, raw["function.style"])
+        val t = KiwiTheme("x", "X", "s", mapOf(), mapOf(), false, syntax = mapOf("dark" to raw))
+        assertEquals(mapOf("comment" to 2, "type" to 3), KiwiCodeStream.fontStyles(t, dark = true))
         val round = KiwiTheme.fromJson("x", KiwiTheme("x", "X", "s", mapOf(), mapOf(), false, syntax = mapOf("dark" to VsCodeTheme.syntaxColors(theme))).toJson(), false, "x")
         assertEquals(VsCodeTheme.syntaxColors(theme), round.syntax["dark"])
     }
@@ -90,6 +99,30 @@ class VsCodeThemeTest {
         h.spans("/* open")
         assertEquals(listOf("keyword", "string"), h.spans(KiwiCodeStream.PROMPT + "q_math.c").map { it.third })
         assertEquals(listOf("keyword"), h.spans("fun").map { it.third })
+    }
+
+    @Test
+    fun `view text and icons are moved off a background they blend into`() {
+        val darkPage = 0xFF1E1E2E.toInt()
+        val stockBlack = 0xFF15141A.toInt()
+        val fixed = KiwiContrast.readable(stockBlack, darkPage)!!
+        assertTrue(KiwiPalette.contrast(fixed, darkPage) >= KiwiPalette.TEXT_CONTRAST)
+        // Alpha (disabled text) is kept; readable colors are left alone.
+        assertEquals(0x61, KiwiContrast.readable(0x6115141A, darkPage)!! ushr 24)
+        assertEquals(null, KiwiContrast.readable(0xFFFBFBFE.toInt(), darkPage))
+        assertEquals(null, KiwiContrast.readable(0xFF89B4FA.toInt(), darkPage))
+        val states = android.content.res.ColorStateList(
+            arrayOf(intArrayOf(-android.R.attr.state_enabled), intArrayOf()),
+            intArrayOf(0x6115141A, stockBlack),
+        )
+        val out = KiwiContrast.fix(states, darkPage)!!
+        assertTrue(KiwiPalette.contrast(out.defaultColor, darkPage) >= KiwiPalette.TEXT_CONTRAST)
+        assertEquals(null, KiwiContrast.fix(android.content.res.ColorStateList.valueOf(-1), darkPage))
+        // Icons: one color is an icon; several colors are a logo or a photo.
+        val icon = IntArray(16) { if (it % 3 == 0) 0 else stockBlack }
+        assertEquals(stockBlack, KiwiContrast.singleColor(icon))
+        val logo = IntArray(16) { if (it < 8) 0xFFFF9500.toInt() else 0xFF592ACB.toInt() }
+        assertEquals(null, KiwiContrast.singleColor(logo))
     }
 
     @Test

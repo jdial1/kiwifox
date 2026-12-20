@@ -468,13 +468,22 @@ KIWI_STYLE_IMPORTS = (
 
 
 def patch_acorn_theme(text: str) -> str:
-    """Material shapes and typography, and AcornTheme.typography, follow the KiwiFox style."""
+    """Material shapes and typography, AcornTheme.typography and the default text color follow the KiwiFox theme."""
     text = replace_once(
         text,
         "            shapes = AcornShapes,\n",
         "            shapes = KiwiStyles.shapes ?: AcornShapes,\n"
         "            typography = KiwiStyles.materialTypography ?: MaterialTheme.typography,\n",
         "AcornTheme shapes",
+    )
+    # Text with no color of its own takes LocalContentColor, which is black outside a Surface: on a
+    # dark theme page (KiwiFox's Menu and Wallpaper settings) that was black on dark. The page's text color.
+    text = replace_once(
+        text,
+        "                LocalTextSelectionColors provides textSelectionColors,\n",
+        "                LocalTextSelectionColors provides textSelectionColors,\n"
+        "                androidx.compose.material3.LocalContentColor provides colorScheme.onBackground,\n",
+        "AcornTheme content color",
     )
     return replace_once(
         text,

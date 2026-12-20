@@ -47,7 +47,8 @@ import mozilla.components.ui.icons.R as iconsR
  * Toolbar icon packs, chosen apart from the theme (Settings > Customize > Toolbar themes > Icon pack):
  * - [FROM_THEME] (default): the selected theme's own icons (a userChrome.css theme's), else Firefox's;
  * - [FIREFOX]: always Firefox's own icons;
- * - `chrome`, `edge`: bundled sets (assets/kiwifox/icons, see NOTICE.md there);
+ * - `chrome`, `edge`, `brave`, `duckduckgo`, `rounded`, `phosphor`: bundled sets (assets/kiwifox/icons,
+ *   see NOTICE.md there);
  * - `theme:<id>`: the icons of an installed theme, with any theme.
  * Icon files are named by key ([CssIconExtractor.BUTTONS]); [KiwiThemeIcons] hands them to the toolbar.
  */
@@ -64,6 +65,10 @@ object KiwiIconPacks {
     private val BUNDLED = listOf(
         Pack("chrome", "Chrome", "Material Symbols, as in Chrome"),
         Pack("edge", "Edge", "Fluent icons, as in Edge"),
+        Pack("brave", "Brave", "Brave's own Leo icons"),
+        Pack("duckduckgo", "DuckDuckGo", "DuckDuckGo's own icons"),
+        Pack("rounded", "Rounded", "Material Symbols Rounded, the newer Android look"),
+        Pack("phosphor", "Phosphor", "Phosphor's thin, even icons"),
     )
 
     /** Keys shown in the pack previews. */
@@ -84,7 +89,7 @@ object KiwiIconPacks {
 
     fun packs(themes: List<KiwiTheme>): List<Pack> =
         listOf(
-            Pack(FROM_THEME, "From theme", "The theme's own icons when it has them, else Firefox's"),
+            Pack(FROM_THEME, "From theme", "The theme's own icons; Chrome and Edge themes get their browser's set"),
             Pack(FIREFOX, "Firefox", "Firefox's own icons"),
         ) + BUNDLED + themes.filter { it.icons.isNotEmpty() }.map {
             Pack(THEME_PREFIX + it.id, it.name, "The ${it.name} theme's icons, with any theme")
@@ -97,7 +102,9 @@ object KiwiIconPacks {
         }
         return when {
             packId == FIREFOX -> emptyMap()
-            packId == FROM_THEME -> ofTheme(theme)
+            packId == FROM_THEME -> ofTheme(theme).ifEmpty {
+                browserPack(theme)?.let { files(context, it, theme) } ?: emptyMap()
+            }
             packId.startsWith(THEME_PREFIX) ->
                 ofTheme(KiwiThemeManager.themes.firstOrNull { it.id == packId.removePrefix(THEME_PREFIX) })
             else -> {
@@ -108,6 +115,22 @@ object KiwiIconPacks {
             }
         }
     }
+
+    /**
+     * The bundled pack that matches a browser look-alike theme with no icons of its own: the bundled
+     * Chrome and Edge themes and AMO's "Google Chrome Dark", "Microsoft Edge Light", "Edge Black".
+     */
+    fun browserPack(theme: KiwiTheme?): String? {
+        val name = theme?.name?.trim()?.lowercase() ?: return null
+        return BROWSER_NAMES.firstOrNull { (pattern, _) -> pattern.containsMatchIn(name) }?.second
+    }
+
+    private val BROWSER_NAMES = listOf(
+        Regex("^(google\\s+)?chrome\\b") to "chrome",
+        Regex("^(microsoft\\s+)?edge\\b") to "edge",
+        Regex("^brave\\b") to "brave",
+        Regex("^duck\\s*duck\\s*go\\b") to "duckduckgo",
+    )
 
     /** One icon file as a Drawable of [sizePx], or null when it cannot be read. */
     fun drawable(name: String, bytes: ByteArray, sizePx: Int): Drawable? =

@@ -43,15 +43,44 @@ internal object KiwiPalette {
     @Suppress("LongMethod", "CyclomaticComplexMethod")
     private fun build(theme: Map<String, Int>): Map<String, Int> {
         val base = theme["background"] ?: theme["surface"] ?: return theme
-        val background = opaque(base)
-        val surface = opaque(theme["surface"] ?: background)
+        var background = opaque(base)
+        var surface = opaque(theme["surface"] ?: background)
         val out = LinkedHashMap(theme)
+        val own = HashSet(theme.keys)
         fun fill(role: String, value: Int) {
-            if (role !in theme) out[role] = value
+            if (role !in own) out[role] = value
         }
 
         // Text: the theme's, if it reads on the page; else the nearest readable color.
         val textRaw = theme["onSurface"] ?: theme["onBackground"] ?: best(surface)
+        // A mid-tone page on which no text color reaches 4.5:1 (on the page and its cards): the page is
+        // moved, a little at a time, away from the text until the text reads.
+        val text0 = readable(textRaw, listOf(surface, background, mix(surface, textRaw, 0.14)), TEXT_CONTRAST)
+        // The theme's own card color (an AMO field color) on the other side of the page (a white field on
+        // a mid-blue toolbar): one text color can't read on both, so the cards are made from the page.
+        theme["surfaceContainerHighest"]?.let(::opaque)?.let { card ->
+            if (contrast(text0, card) < TEXT_CONTRAST) {
+                for (role in CARD_ROLES) {
+                    own.remove(role)
+                    out.remove(role)
+                }
+            }
+        }
+        fun textFits(s: Int, b: Int) = minContrast(text0, listOf(s, b, mix(s, text0, 0.14))) >= TEXT_CONTRAST
+        if (!textFits(surface, background)) {
+            val away = if (luminance(text0) > 0.5) BLACK else WHITE
+            for (i in 1..STEPS) {
+                val s = mix(surface, away, i * PAGE_STEP)
+                val b = mix(background, away, i * PAGE_STEP)
+                if (textFits(s, b) || i == STEPS) {
+                    surface = s
+                    background = b
+                    out["surface"] = s
+                    out["background"] = b
+                    break
+                }
+            }
+        }
         val darkPage = luminance(surface) < LIGHT_PAGE
 
         // Surfaces: the containers step away from the page toward the text color, as Material's do.
@@ -121,6 +150,11 @@ internal object KiwiPalette {
     }
 
     private const val LIGHT_PAGE = 0.18
+    private const val PAGE_STEP = 0.02
+    private val CARD_ROLES = listOf(
+        "surfaceContainerLowest", "surfaceContainerLow", "surfaceContainer", "surfaceContainerHigh",
+        "surfaceContainerHighest", "surfaceVariant",
+    )
 
     private fun pair(out: MutableMap<String, Int>, back: String, front: String, fallbackText: Int? = null) {
         val b = out[back]?.let(::opaque) ?: return

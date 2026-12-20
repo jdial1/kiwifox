@@ -20,6 +20,27 @@ object ThemeCatalog {
      * @property users Average daily users on addons.mozilla.org, for AMO themes.
      * @property downloads Downloads on open-vsx.org, for VS Code themes.
      */
+    @Volatile private var previewCache: Map<String, KiwiTheme>? = null
+
+    /**
+     * Toolbar previews of the entries before they are installed: their colors and style as the importer
+     * converts them, by link (assets/kiwifox/catalog-previews.json, written by `tools/local.sh previews`).
+     * Header artwork is not included. Empty when the file is missing.
+     */
+    fun previews(context: android.content.Context): Map<String, KiwiTheme> {
+        previewCache?.let { return it }
+        val map = runCatching {
+            val json = org.json.JSONObject(
+                context.assets.open("kiwifox/catalog-previews.json").bufferedReader().use { it.readText() },
+            )
+            json.keys().asSequence().mapNotNull { url ->
+                runCatching { url to KiwiTheme.fromJson("preview-$url", json.getJSONObject(url).toString(), true, url) }.getOrNull()
+            }.toMap()
+        }.getOrDefault(emptyMap())
+        previewCache = map
+        return map
+    }
+
     class Entry(
         val name: String,
         val author: String,

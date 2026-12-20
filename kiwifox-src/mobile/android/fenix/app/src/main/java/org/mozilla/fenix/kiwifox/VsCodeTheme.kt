@@ -252,19 +252,53 @@ object VsCodeTheme {
         val text = raw("editor.foreground")?.over(editor) ?: raw("foreground")?.over(editor) ?: if (dark) DARK_TEXT else LIGHT_TEXT
         fun token(vararg scopes: String) = scopes.firstNotNullOfOrNull { tokenColor(theme, it, exact = true) }
             ?: scopes.firstNotNullOfOrNull { tokenColor(theme, it, exact = false) }
+        fun style(vararg scopes: String) = scopes.firstNotNullOfOrNull { tokenStyle(theme, it, exact = true) }
+            ?: scopes.firstNotNullOfOrNull { tokenStyle(theme, it, exact = false) }
         val out = LinkedHashMap<String, Rgba>()
         out["background"] = editor
         out["text"] = text
-        token("comment")?.let { out["comment"] = it }
-        token("keyword", "storage", "keyword.control")?.let { out["keyword"] = it }
-        token("string", "string.quoted")?.let { out["string"] = it }
-        token("constant.numeric", "constant")?.let { out["number"] = it }
-        token("entity.name.function", "support.function", "meta.function-call")?.let { out["function"] = it }
-        token("entity.name.type", "entity.name.class", "support.type", "support.class", "storage.type")?.let { out["type"] = it }
-        token("variable", "variable.other")?.let { out["variable"] = it }
-        token("keyword.operator")?.let { out["operator"] = it }
+        val scopes = linkedMapOf(
+            "comment" to arrayOf("comment"),
+            "keyword" to arrayOf("keyword", "storage", "keyword.control"),
+            "string" to arrayOf("string", "string.quoted"),
+            "number" to arrayOf("constant.numeric", "constant"),
+            "function" to arrayOf("entity.name.function", "support.function", "meta.function-call"),
+            "type" to arrayOf("entity.name.type", "entity.name.class", "support.type", "support.class", "storage.type"),
+            "variable" to arrayOf("variable", "variable.other"),
+            "operator" to arrayOf("keyword.operator"),
+        )
+        for ((kind, s) in scopes) token(*s)?.let { out[kind] = it }
         (raw("editorCursor.foreground")?.over(editor) ?: accent(theme, colors, editor))?.let { out["cursor"] = it }
-        return out.mapValues { it.value.over(editor).argb() }
+        val result = LinkedHashMap(out.mapValues { it.value.over(editor).argb() })
+        // Bold and italic tokens (VS Code's fontStyle), as "<kind>.style" flags: STYLE_BOLD, STYLE_ITALIC.
+        for ((kind, s) in scopes) style(*s)?.takeIf { it != 0 }?.let { result["$kind$STYLE_SUFFIX"] = it }
+        return result
+    }
+
+    const val STYLE_SUFFIX = ".style"
+    const val STYLE_BOLD = 1
+    const val STYLE_ITALIC = 2
+
+    /** The fontStyle flags of the first rule for [scope] that sets one ("italic", "bold", "" for none). */
+    private fun tokenStyle(theme: JSONObject, scope: String, exact: Boolean): Int? {
+        val rules = theme.optJSONArray("tokenColors") ?: return null
+        for (i in 0 until rules.length()) {
+            val rule = rules.optJSONObject(i) ?: continue
+            val s = rule.opt("scope")
+            val scopes: List<String> = if (s is String) {
+                s.split(',').map { it.trim() }
+            } else if (s is JSONArray) {
+                (0 until s.length()).map { s.optString(it).trim() }
+            } else {
+                emptyList()
+            }
+            if (scopes.map { it.substringAfterLast(' ') }.none { it == scope || (!exact && it.startsWith("$scope.")) }) continue
+            val settings = rule.optJSONObject("settings") ?: continue
+            if (!settings.has("fontStyle")) continue
+            val words = settings.optString("fontStyle").lowercase().split(' ')
+            return (if ("bold" in words) STYLE_BOLD else 0) or (if ("italic" in words) STYLE_ITALIC else 0)
+        }
+        return null
     }
 
     /**

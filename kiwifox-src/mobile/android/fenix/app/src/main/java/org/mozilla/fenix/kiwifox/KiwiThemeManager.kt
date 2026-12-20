@@ -203,6 +203,7 @@ object KiwiThemeManager {
         dir.mkdirs()
         val file = File(dir, "$base.$ext")
         file.writeBytes(bytes)
+        synchronized(typefaces) { typefaces.remove(file.name) }
         runCatching { Typeface.createFromFile(file) }.onFailure {
             file.delete()
             throw ThemeImportException("not a usable font file: ${it.message}")
@@ -210,9 +211,35 @@ object KiwiThemeManager {
         return file.name
     }
 
-    /** Fonts imported into the app, by file name. */
-    fun importedFonts(context: Context): List<String> =
-        fontDir(context).listFiles { f -> f.isFile }?.map { it.name }?.sorted() ?: emptyList()
+    /** Fonts imported into the app, then KiwiFox's bundled coding fonts ([BUNDLED_FONT_DIR]), by file name. */
+    fun importedFonts(context: Context): List<String> {
+        val imported = fontDir(context).listFiles { f -> f.isFile }?.map { it.name }?.sorted() ?: emptyList()
+        return imported + bundledFonts(context).filter { it !in imported }
+    }
+
+    /** The coding fonts in the app (assets/kiwifox/fonts, see licenses/NOTICE.md there). */
+    fun bundledFonts(context: Context): List<String> =
+        runCatching { context.assets.list(BUNDLED_FONT_DIR) }.getOrNull().orEmpty().filter { it.endsWith(".ttf") || it.endsWith(".otf") }.sorted()
+
+    private val typefaces = HashMap<String, Typeface?>()
+
+    /** A font file by name: an imported one, else a bundled one; null when neither loads. Cached. */
+    fun typeface(context: Context, fileName: String): Typeface? = synchronized(typefaces) {
+        typefaces.getOrPut(fileName) {
+            val file = File(fontDir(context), fileName)
+            if (file.isFile) {
+                runCatching { Typeface.createFromFile(file) }.getOrNull()
+            } else {
+                runCatching { Typeface.createFromAsset(context.assets, "$BUNDLED_FONT_DIR/$fileName") }.getOrNull()
+            }
+        }
+    }
+
+    /** The current style's font file as a Typeface, for View text and the code stream; null with none. */
+    fun styleTypeface(context: Context): Typeface? =
+        style.fontFile?.takeIf { it != NO_FONT_FILE }?.let { typeface(context, it) }
+
+    const val BUNDLED_FONT_DIR = "kiwifox/fonts"
 
     /**
      * Applies the style's text and interface scale to an activity's base context, as desktop's
@@ -415,9 +442,7 @@ object KiwiThemeManager {
     private fun fontFamily(context: Context, spec: KiwiStyleSpec): FontFamily? {
         val fileName = spec.fontFile?.takeIf { it != NO_FONT_FILE }
         if (fileName != null) {
-            val file = File(fontDir(context), fileName)
-            val typeface = if (file.isFile) runCatching { Typeface.createFromFile(file) }.getOrNull() else null
-            if (typeface != null) return FontFamily(typeface)
+            typeface(context, fileName)?.let { return FontFamily(it) }
         }
         return when (val name = spec.fontFamily) {
             null -> null

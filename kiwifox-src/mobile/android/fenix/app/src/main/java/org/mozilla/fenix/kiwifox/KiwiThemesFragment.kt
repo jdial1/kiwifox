@@ -12,6 +12,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,7 +27,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -257,12 +258,32 @@ private fun KiwiThemesScreen(
     var showUrlDialog by remember { mutableStateOf(false) }
     var url by remember { mutableStateOf("") }
     val installedSources = themes.map { it.source }.toSet()
+    // The current theme's details and the catalogue groups start folded; a tap on a header opens it.
+    var styleOpen by rememberSaveable { mutableStateOf(false) }
+    val openGroups = remember { mutableStateListOf<Int>() }
+    val appContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
+    val previews by androidx.compose.runtime.produceState(emptyMap<String, KiwiTheme>()) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { ThemeCatalog.previews(appContext) }
+    }
 
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
     ) {
+        item(key = "style") {
+            StyleSection(
+                themeName = selected?.name ?: stringResource(R.string.kiwifox_theme_default),
+                style = style,
+                overrides = overrides,
+                fonts = fonts,
+                expanded = styleOpen,
+                onToggle = { styleOpen = !styleOpen },
+                onChange = onStyleChange,
+                onImportFont = onImportFont,
+            )
+            HorizontalDivider(modifier = Modifier.padding(top = 8.dp))
+        }
         item {
             ThemeAndIconPickers(
                 themes = themes,
@@ -284,8 +305,8 @@ private fun KiwiThemesScreen(
         items(themes, key = { it.id }) { theme ->
             ThemeRow(
                 name = theme.name,
-                subtitle = (if (theme.id == KiwiAdaptive.THEME_ID) theme.source else if (theme.builtIn) stringResource(R.string.kiwifox_theme_bundled) else theme.source) +
-                    (if (theme.style.isEmpty) "" else " · " + stringResource(R.string.kiwifox_theme_styled)),
+                // No tags or links on installed themes; only the adaptive theme explains itself.
+                subtitle = if (theme.id == KiwiAdaptive.THEME_ID) theme.source else "",
                 swatch = theme,
                 onClick = { onSelect(theme) },
                 trailing = {
@@ -297,19 +318,6 @@ private fun KiwiThemesScreen(
                     RadioButton(selected = selected?.id == theme.id, onClick = { onSelect(theme) })
                 },
             )
-        }
-
-        item {
-            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-            StyleSection(
-                themeName = selected?.name ?: stringResource(R.string.kiwifox_theme_default),
-                style = style,
-                overrides = overrides,
-                fonts = fonts,
-                onChange = onStyleChange,
-                onImportFont = onImportFont,
-            )
-            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
         }
 
         item {
@@ -351,7 +359,15 @@ private fun KiwiThemesScreen(
             Triple(R.string.kiwifox_section_catalog, R.string.kiwifox_catalog_summary, ThemeCatalog.ENTRIES),
         )
         for ((titleRes, summaryRes, entries) in catalogues) {
-            item(key = "header-$titleRes") { SectionHeader(stringResource(titleRes)) }
+            val open = titleRes in openGroups
+            item(key = "header-$titleRes") {
+                FoldHeader(
+                    title = stringResource(titleRes) + " (${entries.size})",
+                    expanded = open,
+                    onToggle = { if (open) openGroups.remove(titleRes) else openGroups.add(titleRes) },
+                )
+            }
+            if (!open) continue
             item(key = "summary-$titleRes") {
                 Text(
                     text = stringResource(summaryRes),
@@ -372,7 +388,7 @@ private fun KiwiThemesScreen(
                         } else {
                             "${entry.author} · ★ ${entry.stars} · ${entry.description}"
                         },
-                        swatch = null,
+                        swatch = previews[entry.repoUrl],
                         onClick = { if (!installed && catalogBusy == null) onAddCatalog(entry) },
                         trailing = {
                             when {
@@ -462,6 +478,33 @@ private fun UpdateSection() {
     }
 }
 
+/** A section header that opens and closes its section: the title, and a chevron that shows which. */
+@Composable
+private fun FoldHeader(title: String, expanded: Boolean, onToggle: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClickLabel = title, onClick = onToggle)
+            .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.weight(1f).padding(vertical = 4.dp),
+        )
+        androidx.compose.material3.Icon(
+            painter = androidx.compose.ui.res.painterResource(
+                if (expanded) mozilla.components.ui.icons.R.drawable.mozac_ic_chevron_up_24 else mozilla.components.ui.icons.R.drawable.mozac_ic_chevron_down_24,
+            ),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+        )
+    }
+}
+
 @Composable
 private fun SectionHeader(title: String) {
     Text(
@@ -488,71 +531,26 @@ private fun ThemeRow(
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 10.dp),
     ) {
+        // One row: name and summary, then a small sample toolbar in the theme's colors, then the control.
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Avatar(swatch)
-            Column(modifier = Modifier.weight(1f).padding(start = 16.dp, end = 8.dp)) {
-                Text(text = name, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                 Text(
+                    text = name,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                )
+                if (subtitle.isNotEmpty()) Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 )
             }
+            if (swatch != null) ThemeToolbarPreview(swatch, compact = true)
             trailing()
-        }
-        // What the toolbar will look like with this theme.
-        if (swatch != null) ThemeToolbarPreview(swatch, Modifier.padding(start = 56.dp, top = 8.dp))
-    }
-}
-
-/** A round icon like the add-on icons: the theme's light bar on top, dark bar below, address field in the middle. */
-@Composable
-private fun Avatar(theme: KiwiTheme?) {
-    val outline = MaterialTheme.colorScheme.outlineVariant
-    Box(
-        modifier = Modifier
-            .size(40.dp)
-            .border(1.dp, outline, CircleShape)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (theme == null) {
-            Text("Aa", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        } else {
-            val (lightBar, lightField, lightText) = theme.preview(darkMode = false)
-            val (darkBar, darkField, darkText) = theme.preview(darkMode = true)
-            Column(
-                modifier = Modifier.size(width = 30.dp, height = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                MiniBar(lightBar, lightField, lightText)
-                MiniBar(darkBar, darkField, darkText)
-            }
-        }
-    }
-}
-
-@Composable
-private fun MiniBar(bar: Color?, field: Color?, text: Color?) {
-    Box(
-        modifier = Modifier
-            .size(width = 30.dp, height = 11.dp)
-            .background(bar ?: Color.Transparent, RoundedCornerShape(3.dp)),
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(
-            modifier = Modifier
-                .size(width = 22.dp, height = 6.dp)
-                .background(field ?: Color.Transparent, RoundedCornerShape(3.dp)),
-            contentAlignment = Alignment.CenterStart,
-        ) {
-            Box(
-                modifier = Modifier
-                    .padding(start = 3.dp)
-                    .size(width = 10.dp, height = 2.dp)
-                    .background(text ?: Color.Transparent, RoundedCornerShape(1.dp)),
-            )
         }
     }
 }
@@ -568,17 +566,22 @@ private fun StyleSection(
     style: KiwiStyleSpec,
     overrides: KiwiStyleSpec,
     fonts: List<String>,
+    expanded: Boolean,
+    onToggle: () -> Unit,
     onChange: (KiwiStyleSpec) -> Unit,
     onImportFont: () -> Unit,
 ) {
     var showFonts by remember { mutableStateOf(false) }
-    SectionHeader(stringResource(R.string.kiwifox_style_title, themeName))
+    FoldHeader(stringResource(R.string.kiwifox_style_title, themeName), expanded, onToggle)
     Text(
         text = style.describe().joinToString(" · ").ifEmpty { stringResource(R.string.kiwifox_style_stock) },
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = if (expanded) Int.MAX_VALUE else 2,
+        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
         modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
     )
+    if (!expanded) return
 
     val pill = style.fieldRadius == null || style.fieldRadius < 0f
     Row(
@@ -697,7 +700,7 @@ private fun StyleSection(
             add(Triple(themeLabel, null as String?, null as String?))
             add(Triple(systemLabel, "sans-serif", KiwiThemeManager.NO_FONT_FILE))
             KiwiStyleSpec.FONT_FAMILIES.filter { it != "sans-serif" }.forEach { add(Triple(it, it, KiwiThemeManager.NO_FONT_FILE)) }
-            fonts.forEach { add(Triple(it, overrides.fontFamily, it)) }
+            fonts.forEach { add(Triple(it.substringBeforeLast('.'), overrides.fontFamily, it)) }
         }
         AlertDialog(
             onDismissRequest = { showFonts = false },

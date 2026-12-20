@@ -76,6 +76,16 @@ case "${1:-}" in
     apply_tree
     mach_script vscode-shots.sh SHOT shots-vscode
     ;;
+  contrast)
+    apply_tree
+    mach_script contrast-audit.sh AUDIT contrast
+    ;;
+  previews)
+    apply_tree
+    mach_script catalog-previews.sh PREVIEW previews
+    cp /f/kiwifox-dl/previews/out/catalog-previews.json /f/kiwifox/kiwifox-src/mobile/android/fenix/app/src/main/assets/kiwifox/catalog-previews.json
+    echo "copied catalog-previews.json into the app assets"
+    ;;
   dev)
     start=$SECONDS
     apply_tree
