@@ -268,11 +268,12 @@ internal fun CodeStreamWallpaper(animate: Boolean, modifier: Modifier) {
     val theme = KiwiThemeManager.current
     val colors = remember(theme, dark, scheme) { KiwiCodeStream.palette(theme, dark, scheme) }
     val styles = remember(theme, dark) { KiwiCodeStream.fontStyles(theme, dark) }
-    // A coding font: the style's font when it is one of KiwiFox's coding fonts, else JetBrains Mono.
+    // A coding font: the style's font when it is one of KiwiFox's coding fonts (a VS Code theme gets one,
+    // see KiwiFonts), else JetBrains Mono. KiwiStyles.current changes once a downloaded font is ready.
     val fontFile = KiwiThemeManager.style.fontFile
-    val codeFont = remember(fontFile) {
-        val bundled = KiwiThemeManager.bundledFonts(context)
-        val name = fontFile?.takeIf { it in bundled } ?: CODE_FONT
+    val ready = mozilla.components.compose.base.theme.KiwiStyles.current
+    val codeFont = remember(fontFile, ready) {
+        val name = fontFile?.takeIf { f -> KiwiFonts.FONTS.any { it.file == f } } ?: CODE_FONT
         KiwiThemeManager.typeface(context, name)?.let { FontFamily(it) } ?: FontFamily.Monospace
     }
     val feed = remember { KiwiCodeStream.Feed(context) }

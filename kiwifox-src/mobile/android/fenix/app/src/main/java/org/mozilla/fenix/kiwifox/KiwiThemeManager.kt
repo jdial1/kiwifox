@@ -211,11 +211,20 @@ object KiwiThemeManager {
         return file.name
     }
 
-    /** Fonts imported into the app, then KiwiFox's bundled coding fonts ([BUNDLED_FONT_DIR]), by file name. */
+    /**
+     * Fonts imported into the app, then KiwiFox's coding fonts ([KiwiFonts]: bundled ones, and ones that
+     * download on first use), by file name.
+     */
     fun importedFonts(context: Context): List<String> {
-        val imported = fontDir(context).listFiles { f -> f.isFile }?.map { it.name }?.sorted() ?: emptyList()
-        return imported + bundledFonts(context).filter { it !in imported }
+        val imported = fontDir(context).listFiles { f -> f.isFile && !f.name.endsWith(".part") }?.map { it.name }?.sorted()
+            ?: emptyList()
+        val coding = KiwiFonts.FONTS.map { it.file }.filter { it !in imported }
+        return imported.filter { f -> KiwiFonts.FONTS.none { it.file == f } } + KiwiFonts.FONTS.map { it.file }.filter { it in imported } + coding
     }
+
+    /** True when [fileName] is on this phone (imported, downloaded or bundled). */
+    fun hasFont(context: Context, fileName: String): Boolean =
+        File(fontDir(context), fileName).isFile || fileName in bundledFonts(context)
 
     /** The coding fonts in the app (assets/kiwifox/fonts, see licenses/NOTICE.md there). */
     fun bundledFonts(context: Context): List<String> =
@@ -223,16 +232,29 @@ object KiwiThemeManager {
 
     private val typefaces = HashMap<String, Typeface?>()
 
-    /** A font file by name: an imported one, else a bundled one; null when neither loads. Cached. */
-    fun typeface(context: Context, fileName: String): Typeface? = synchronized(typefaces) {
-        typefaces.getOrPut(fileName) {
-            val file = File(fontDir(context), fileName)
-            if (file.isFile) {
-                runCatching { Typeface.createFromFile(file) }.getOrNull()
-            } else {
-                runCatching { Typeface.createFromAsset(context.assets, "$BUNDLED_FONT_DIR/$fileName") }.getOrNull()
-            }
+    /**
+     * A font file by name: an imported or downloaded one, else a bundled one; null when neither loads.
+     * A coding font that is not on the phone yet starts downloading ([KiwiFonts]); the style is applied
+     * again once it is there. Cached.
+     */
+    fun typeface(context: Context, fileName: String): Typeface? {
+        synchronized(typefaces) { if (typefaces.containsKey(fileName)) return typefaces[fileName] }
+        val file = File(fontDir(context), fileName)
+        val loaded = if (file.isFile) {
+            runCatching { Typeface.createFromFile(file) }.getOrNull()
+        } else {
+            runCatching { Typeface.createFromAsset(context.assets, "$BUNDLED_FONT_DIR/$fileName") }.getOrNull()
         }
+        if (loaded == null && KiwiFonts.isDownloadable(fileName)) {
+            val app = context.applicationContext
+            KiwiFonts.download(app, fileName, fontDir(app)) {
+                synchronized(typefaces) { typefaces.remove(fileName) }
+                refreshStyle(app)
+            }
+            return null
+        }
+        synchronized(typefaces) { typefaces[fileName] = loaded }
+        return loaded
     }
 
     /** The current style's font file as a Typeface, for View text and the code stream; null with none. */
@@ -471,12 +493,20 @@ object KiwiThemeManager {
         }
     }
 
+    /** A VS Code theme (one with code colors) with no font of its own gets its coding font ([KiwiFonts]). */
+    private fun withCodeFont(theme: KiwiTheme): KiwiTheme =
+        if (theme.syntax.isEmpty() || theme.style.fontFile != null || theme.style.fontFamily != null) {
+            theme
+        } else {
+            theme.copy(style = theme.style.copy(fontFile = KiwiFonts.forCodeTheme(theme.name)))
+        }
+
     private fun loadImported(context: Context): List<KiwiTheme> {
         val files = importDir(context).listFiles { f -> f.isFile && f.name.endsWith(".json") } ?: return emptyList()
         return files.sortedBy { it.name }.mapNotNull { file ->
             runCatching {
                 val id = file.name.removeSuffix(".json")
-                KiwiTheme.fromJson(id = id, text = file.readText(), builtIn = false, fallbackName = id)
+                withCodeFont(KiwiTheme.fromJson(id = id, text = file.readText(), builtIn = false, fallbackName = id))
             }.getOrNull()
         }
     }

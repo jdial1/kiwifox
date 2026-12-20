@@ -572,6 +572,7 @@ private fun StyleSection(
     onImportFont: () -> Unit,
 ) {
     var showFonts by remember { mutableStateOf(false) }
+    val fontContext = androidx.compose.ui.platform.LocalContext.current
     FoldHeader(stringResource(R.string.kiwifox_style_title, themeName), expanded, onToggle)
     Text(
         text = style.describe().joinToString(" · ").ifEmpty { stringResource(R.string.kiwifox_style_stock) },
@@ -700,7 +701,10 @@ private fun StyleSection(
             add(Triple(themeLabel, null as String?, null as String?))
             add(Triple(systemLabel, "sans-serif", KiwiThemeManager.NO_FONT_FILE))
             KiwiStyleSpec.FONT_FAMILIES.filter { it != "sans-serif" }.forEach { add(Triple(it, it, KiwiThemeManager.NO_FONT_FILE)) }
-            fonts.forEach { add(Triple(it.substringBeforeLast('.'), overrides.fontFamily, it)) }
+            fonts.forEach { file ->
+                val label = KiwiFonts.label(file) + if (KiwiThemeManager.hasFont(fontContext, file)) "" else " (downloads)"
+                add(Triple(label, overrides.fontFamily, file))
+            }
         }
         AlertDialog(
             onDismissRequest = { showFonts = false },

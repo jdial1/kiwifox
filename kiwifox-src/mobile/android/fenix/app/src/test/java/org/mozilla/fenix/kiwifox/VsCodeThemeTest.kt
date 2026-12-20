@@ -126,6 +126,25 @@ class VsCodeThemeTest {
     }
 
     @Test
+    fun `every catalogue VS Code theme has its own coding font`() {
+        val files = KiwiFonts.FONTS.map { it.file }.toSet()
+        for (entry in ThemeCatalog.VS_CODE_ENTRIES) {
+            val font = KiwiFonts.forCodeTheme(entry.name)
+            assertTrue("${entry.name}: $font", font in files)
+        }
+        // Named, not the fallback, so a renamed catalogue entry is noticed.
+        assertEquals("VictorMono.ttf", KiwiFonts.forCodeTheme("Night Owl"))
+        assertEquals("SpaceMono.ttf", KiwiFonts.forCodeTheme("SynthWave '84"))
+        assertEquals("GeistMono.ttf", KiwiFonts.forCodeTheme("GitHub"))
+        assertEquals(KiwiFonts.DEFAULT_CODE_FONT, KiwiFonts.forCodeTheme("Some Other Theme"))
+        assertEquals("Victor Mono", KiwiFonts.label("VictorMono.ttf"))
+        // The bundled ones are in the app; the others download.
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val bundled = KiwiThemeManager.bundledFonts(context)
+        for (font in KiwiFonts.FONTS) assertEquals(font.file, font.url == null, font.file in bundled)
+    }
+
+    @Test
     fun `code stream highlighter marks tokens`() {
         val h = KiwiCodeStream.Highlighter()
         val kinds = h.spans("    val x = foo(\"a\") // hi").map { it.third }

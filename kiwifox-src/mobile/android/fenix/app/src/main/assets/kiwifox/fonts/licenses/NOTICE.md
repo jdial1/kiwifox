@@ -11,3 +11,10 @@ text with each font's copyright is in this folder.
   Font Name Cascadia Code (OFL-CascadiaCode.txt).
 - `SourceCodePro.ttf`: Source Code Pro, Copyright 2010, 2012 Adobe Systems Incorporated, with Reserved Font Name 'Source'
   (OFL-SourceCodePro.txt).
+
+## Downloaded on first use
+
+These are not in the app. KiwiFox downloads one the first time a theme or the font picker asks for it,
+from the same repository (https://github.com/google/fonts, ofl/<name>/, which also holds each font's
+OFL.txt), and keeps it with the imported fonts: Victor Mono, Geist Mono, IBM Plex Mono, Inconsolata,
+Martian Mono, Red Hat Mono, Sometype Mono, Space Mono. See KiwiFonts.kt for the exact files.
