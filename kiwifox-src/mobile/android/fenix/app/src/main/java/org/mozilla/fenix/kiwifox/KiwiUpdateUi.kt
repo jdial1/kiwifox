@@ -42,12 +42,12 @@ internal fun bindUpdatePreference(fragment: PreferenceFragmentCompat) {
     val release = KiwiUpdater.available
     preference.title = if (release != null) "KiwiFox update available" else "KiwiFox updates"
     preference.summary = if (release != null) {
-        "${release.label} is ready to install · tap to update (installed: ${KiwiUpdater.describe(context)})"
+        "${release.label} is ready to install · tap for what's new (installed: ${KiwiUpdater.describe(context)})"
     } else {
-        "${KiwiUpdater.describe(context)} · tap to check for updates"
+        "${KiwiUpdater.describe(context)} · tap for the change log and updates"
     }
     preference.setOnPreferenceClickListener {
-        fragment.activity?.let(KiwiUpdater::startUpdate)
+        fragment.activity?.let(KiwiChangelog::show)
         true
     }
 }

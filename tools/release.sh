@@ -34,10 +34,10 @@ PREV=$(git tag --list 'build-*' --sort=-version:refname | head -1 || true)
   echo
   if [ -n "$PREV" ]; then
     echo "Changes since $PREV:"
-    git log --format='- %s' "$PREV..$COMMIT"
+    bash "$(dirname "$0")/release-notes.sh" "$PREV..$COMMIT"
   else
     echo "Changes:"
-    git log --format='- %s' -10 "$COMMIT"
+    bash "$(dirname "$0")/release-notes.sh" -10 "$COMMIT"
   fi
 } > "$OUT/notes.md"
 

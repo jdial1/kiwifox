@@ -475,6 +475,9 @@ private fun UpdateSection() {
         androidx.compose.material3.TextButton(
             onClick = { with(KiwiUpdater) { context.findActivity() }?.let { KiwiUpdater.check(it, manual = true) } },
         ) { Text("Check now") }
+        androidx.compose.material3.TextButton(
+            onClick = { with(KiwiUpdater) { context.findActivity() }?.let { KiwiChangelog.show(it) } },
+        ) { Text("What's new") }
     }
 }
 

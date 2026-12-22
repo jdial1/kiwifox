@@ -1307,7 +1307,10 @@ def patch_version_kiwifox(text: str) -> str:
         "                // KiwiFox: the build stamp written by build.sh / the GitHub workflow.\n"
         '                def kiwiStamp = file("src/main/assets/kiwifox/build.json")\n'
         "                if (kiwiStamp.exists()) {\n"
-        "                    def kiwiBuild = new groovy.json.JsonSlurper().parse(kiwiStamp).build.toString()\n"
+        # Read through Gradle's providers, so the configuration cache sees the stamp as an input: read
+        # directly, a cached configuration kept the first build's number (every dev build since had the
+        # same versionCode, and Android then refused it as older than a GitHub build).
+        "                    def kiwiBuild = new groovy.json.JsonSlurper().parseText(providers.fileContents(layout.projectDirectory.file(\"src/main/assets/kiwifox/build.json\")).asText.get()).build.toString()\n"
         "                    def kiwiTime = java.time.LocalDateTime.parse(kiwiBuild, java.time.format.DateTimeFormatter.ofPattern(\"yyyyMMddHHmm\"))\n"
         "                    def kiwiMinutes = java.time.Duration.between(java.time.LocalDateTime.of(2026, 11, 1, 0, 0), kiwiTime).toMinutes()\n"
         "                    output.versionCode.set((2100000000L + kiwiMinutes) as int)\n"

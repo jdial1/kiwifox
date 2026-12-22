@@ -172,7 +172,7 @@ jobs:
           {
             echo "KiwiFox build $N on Firefox ${{ steps.tag.outputs.version }} (${{ steps.tag.outputs.tag }}), from $(git rev-parse --short HEAD), built by GitHub Actions."
             echo
-            if [ -n "$PREV" ]; then echo "KiwiFox changes since $PREV:"; git log --format='- %s' "$PREV..HEAD"; fi
+            if [ -n "$PREV" ]; then echo "KiwiFox changes since $PREV:"; bash tools/release-notes.sh "$PREV..HEAD"; fi
           } > out/notes.md
           gh release create "build-$N" out/kiwifox-*.apk --target "$(git rev-parse HEAD)" \
             --title "KiwiFox build $N (Firefox ${{ steps.tag.outputs.version }})" --notes-file out/notes.md --latest
